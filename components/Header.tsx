@@ -22,7 +22,6 @@ import {
 import AuthEntryButton from "@/components/AuthEntryButton";
 import SignOutConfirmation from "@/components/SignOutConfirmation";
 import { getAccountProfile, type AccountProfile } from "@/lib/accountProfile";
-import { ADMIN_USER_ID } from "@/lib/adminAccess";
 import { fetchProjectsForUser, getErrorMessage } from "@/lib/projectService";
 import { supabase } from "@/lib/supabase-client";
 import useApp from "@/lib/useApp";
@@ -187,8 +186,8 @@ export default function Header() {
         {
           event: "*",
           schema: "public",
-          table: "messages",
-          filter: `sender_id=eq.${ADMIN_USER_ID}`,
+          table: "MessageRead",
+          filter: `user_id=eq.${authenticatedId}`,
         },
         () => void loadUnreadCount()
       )

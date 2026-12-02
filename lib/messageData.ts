@@ -78,6 +78,5 @@ export function normalizeMessage(value: unknown): Message | null {
       typeof value.created_at === "string"
         ? value.created_at
         : new Date().toISOString(),
-    is_read: typeof value.is_read === "boolean" ? value.is_read : false,
   };
 }

@@ -166,7 +166,13 @@ export type Transaction = {
 
 
 
-
+export interface MessageRead {
+  message_id: Message["id"];
+  user_id: SupabaseAuthUser["id"];
+  is_read: boolean;
+  message?: Message;
+  user?: AuthUserReference;
+}
 
 
 export interface Message {
@@ -176,8 +182,11 @@ export interface Message {
   files: string | null;
   documents: string | null;
   created_at: string;
-  is_read: boolean;
 }
+
+export type MessageWithReadState = Message & {
+  is_read: boolean;
+};
 
 export interface MessageAttachment {
   name: string;

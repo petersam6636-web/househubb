@@ -130,6 +130,7 @@ export default function AdminBroadcastComposer() {
   const feedRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const documentInputRef = useRef<HTMLInputElement>(null);
+  const contextInputRef = useRef<HTMLTextAreaElement>(null);
 
   /* ---------------------------------------------------------------------- */
   /*                         LOAD EXISTING MESSAGES                         */
@@ -548,7 +549,6 @@ export default function AdminBroadcastComposer() {
         files: serializeMessageAttachments(uploaded.files),
         documents: serializeMessageAttachments(uploaded.documents),
         created_at: new Date().toISOString(),
-        is_read: false,
       };
 
       const returnedMessage =
@@ -579,6 +579,9 @@ export default function AdminBroadcastComposer() {
       });
 
       setContext("");
+      if (contextInputRef.current) {
+        contextInputRef.current.style.height = "44px";
+      }
       setSelectedAttachments([]);
       setSent(true);
     } catch (error) {
@@ -862,8 +865,19 @@ export default function AdminBroadcastComposer() {
 
             {/* TEXT INPUT */}
 
-            <div className="rounded-2xl border border-white/[0.10] transition-colors focus-within:border-blue-400/40">
+            <div className="flex items-end gap-2 rounded-2xl border border-white/[0.10] px-2 py-2 transition-colors focus-within:border-blue-400/40 sm:gap-3 sm:px-3">
+              <button
+                type="button"
+                onClick={() => setPickerOpen((previous) => !previous)}
+                aria-label="Add attachment"
+                aria-expanded={pickerOpen}
+                className="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-blue-400/30 hover:text-blue-300"
+              >
+                <Paperclip size={15} />
+              </button>
+
               <textarea
+                ref={contextInputRef}
                 value={context}
                 onChange={(event) => {
                   setContext(event.target.value);
@@ -879,38 +893,26 @@ export default function AdminBroadcastComposer() {
                 }}
                 placeholder="Write an update..."
                 rows={1}
-                className="mx-auto block max-h-24 min-h-11 w-full max-w-4xl resize-none bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-500"
+                className="block max-h-24 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-slate-500 sm:px-2"
               />
 
-              <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] px-3 py-3 sm:px-4">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPickerOpen((previous) => !previous)}
-                    aria-label="Add attachment"
-                    aria-expanded={pickerOpen}
-                    className="flex size-9 items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-blue-400/30 hover:text-blue-300"
-                  >
-                    <Paperclip size={15} />
-                  </button>
-                </div>
-
-                <button
-                  type="submit"
-                  aria-label={isSending ? "Publishing announcement" : "Publish announcement"}
-                  disabled={
-                    isSending ||
-                    (!context.trim() && selectedAttachments.length === 0)
-                  }
-                  className="flex size-9 items-center justify-center rounded-xl bg-blue-600 text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {isSending ? (
-                    <LoaderCircle size={14} className="animate-spin" />
-                  ) : (
-                    <Send size={14} />
-                  )}
-                </button>
-              </div>
+              <button
+                type="submit"
+                aria-label={
+                  isSending ? "Publishing announcement" : "Publish announcement"
+                }
+                disabled={
+                  isSending ||
+                  (!context.trim() && selectedAttachments.length === 0)
+                }
+                className="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {isSending ? (
+                  <LoaderCircle size={14} className="animate-spin" />
+                ) : (
+                  <Send size={14} />
+                )}
+              </button>
             </div>
 
             {/* IMAGE INPUT */}

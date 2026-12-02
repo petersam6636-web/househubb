@@ -11,14 +11,15 @@ import {
   Megaphone,
 } from "lucide-react";
 import { ADMIN_USER_ID } from "@/lib/adminAccess";
+import useApp from "@/lib/useApp";
 import {
   normalizeMessage,
   parseMessageAttachments,
 } from "@/lib/messageData";
 import { supabase } from "@/lib/supabase-client";
-import type { Message, MessageAttachment } from "@/types";
+import type { Message, MessageAttachment, MessageWithReadState } from "@/types";
 
-type InboxMessage = Omit<Message, "files" | "documents"> & {
+type InboxMessage = Omit<MessageWithReadState, "files" | "documents"> & {
   files: MessageAttachment[];
   documents: MessageAttachment[];
 };
@@ -32,6 +33,13 @@ function normalizeInboxMessage(value: unknown): InboxMessage | null {
   const { files, documents, ...fields } = message;
   return {
     ...fields,
+    is_read:
+      typeof value === "object" &&
+      value !== null &&
+      "is_read" in value &&
+      typeof value.is_read === "boolean"
+        ? value.is_read
+        : false,
     files: parseMessageAttachments(files),
     documents: parseMessageAttachments(documents),
   };
@@ -107,6 +115,7 @@ function isPdf(attachment: MessageAttachment) {
 }
 
 export default function MessageFeed() {
+  const { authenticatedId } = useApp();
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>(
     {}
@@ -120,6 +129,8 @@ export default function MessageFeed() {
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!authenticatedId) return;
+
     let active = true;
 
     async function loadMessages() {
@@ -192,6 +203,41 @@ export default function MessageFeed() {
           setMessages((current) => mergeMessages(current, [message]));
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "MessageRead",
+          filter: `user_id=eq.${authenticatedId}`,
+        },
+        (payload) => {
+          const readRow =
+            payload.eventType === "DELETE" ? payload.old : payload.new;
+          if (
+            typeof readRow !== "object" ||
+            readRow === null ||
+            !("message_id" in readRow) ||
+            typeof readRow.message_id !== "string"
+          ) {
+            return;
+          }
+
+          setMessages((current) =>
+            current.map((message) =>
+              message.id === readRow.message_id
+                ? {
+                    ...message,
+                    is_read:
+                      payload.eventType === "DELETE"
+                        ? false
+                        : "is_read" in readRow && readRow.is_read === true,
+                  }
+                : message
+            )
+          );
+        }
+      )
       .subscribe((status, error) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           const message =
@@ -209,7 +255,7 @@ export default function MessageFeed() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [authenticatedId]);
 
   useEffect(() => {
     let active = true;
