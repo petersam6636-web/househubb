@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ADMIN_USER_ID } from "@/lib/adminAccess";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import AdminSupportPanel from "@/components/AdminSupportPanel";
+import AdminBroadcastComposer from "@/components/AdminBroadcastComposer";
 
 type AdminPageProps = {
   searchParams: Promise<{
@@ -49,8 +49,8 @@ async function AdminPageContent({ searchParams }: AdminPageProps) {
   }
 
   return (
-    <main className="min-h-dvh overflow-x-hidden bg-[#071015] px-4 py-6 text-white sm:px-6 sm:py-10">
-      <AdminSupportPanel />
+    <main className="min-h-dvh overflow-x-hidden bg-[#05070D] p-4 text-white sm:p-6">
+      <AdminBroadcastComposer />
     </main>
   );
 }

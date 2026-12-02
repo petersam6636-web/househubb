@@ -22,6 +22,7 @@ import {
 import AuthEntryButton from "@/components/AuthEntryButton";
 import SignOutConfirmation from "@/components/SignOutConfirmation";
 import { getAccountProfile, type AccountProfile } from "@/lib/accountProfile";
+import { ADMIN_USER_ID } from "@/lib/adminAccess";
 import { fetchProjectsForUser, getErrorMessage } from "@/lib/projectService";
 import { supabase } from "@/lib/supabase-client";
 import useApp from "@/lib/useApp";
@@ -71,7 +72,12 @@ function getProjectDestination(
 
 export default function Header() {
   const router = useRouter();
-  const { projects, setProjects, setAuthenticatedId } = useApp();
+  const {
+    authenticatedId,
+    projects,
+    setProjects,
+    setAuthenticatedId,
+  } = useApp();
   const [authState, setAuthState] = useState<HeaderAuthState>({
     isResolved: false,
     user: null,
@@ -82,6 +88,7 @@ export default function Header() {
   const [projectLoadError, setProjectLoadError] = useState<string | null>(null);
   const [isProjectPickerExpanded, setIsProjectPickerExpanded] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const currentUser = authState.user;
@@ -129,6 +136,71 @@ export default function Header() {
 
     return () => subscription.unsubscribe();
   }, [setAuthenticatedId]);
+
+  useEffect(() => {
+    if (!authenticatedId) {
+      setUnreadMessageCount(0);
+      return;
+    }
+
+    let active = true;
+
+    async function loadUnreadCount() {
+      try {
+        const response = await fetch("/api/messages?unreadCount=true");
+        const result: unknown = await response.json();
+
+        if (!response.ok) {
+          const errorMessage =
+            typeof result === "object" &&
+            result !== null &&
+            "error" in result &&
+            typeof result.error === "string"
+              ? result.error
+              : `Unable to load inbox count (${response.status}).`;
+          throw new Error(errorMessage);
+        }
+
+        if (
+          typeof result !== "object" ||
+          result === null ||
+          !("unreadCount" in result) ||
+          typeof result.unreadCount !== "number"
+        ) {
+          throw new Error("The inbox count response was invalid.");
+        }
+
+        if (active) setUnreadMessageCount(result.unreadCount);
+      } catch (error) {
+        console.error("Unable to load the unread inbox count.", error);
+      }
+    }
+
+    void loadUnreadCount();
+
+    const channel = supabase
+      .channel(`message-inbox-${authenticatedId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "messages",
+          filter: `sender_id=eq.${ADMIN_USER_ID}`,
+        },
+        () => void loadUnreadCount()
+      )
+      .subscribe((status, error) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Inbox realtime subscription failed.", error ?? status);
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [authenticatedId]);
 
   useEffect(() => {
     function resetNavigation() {
@@ -303,13 +375,27 @@ export default function Header() {
 
               <Link
                 href="/home/messages"
-                aria-label="Announcements"
-                title="Announcements"
+                aria-label={
+                  unreadMessageCount > 0
+                    ? `Inbox, ${unreadMessageCount} unread messages`
+                    : "Inbox"
+                }
+                title="Inbox"
                 className="flex size-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-auto sm:gap-1.5 sm:px-2 sm:py-2 md:px-2.5 lg:px-3"
               >
-                <MessageCircle size={16} />
+                <span className="relative flex">
+                  <MessageCircle size={16} />
+                  {unreadMessageCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-2 -top-2 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-[#05070D]"
+                    >
+                      {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
+                    </span>
+                  )}
+                </span>
                 <span className="hidden text-[11px] font-semibold sm:inline md:hidden lg:inline lg:text-xs">
-                  Messages
+                  Inbox
                 </span>
               </Link>
 

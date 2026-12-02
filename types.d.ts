@@ -1,4 +1,6 @@
 
+import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
+
 export type StudentMessageRole =
   | "house_master"
   | "student";
@@ -166,11 +168,17 @@ export type Transaction = {
 
 export interface Message {
   id: string;
-  sender_id: string;
+  sender_id: SupabaseAuthUser["id"];
   context: string;
   created_at: string;
   is_read: boolean;
 }
+
+export type AuthUserReference = Pick<SupabaseAuthUser, "id" | "email">;
+
+export type MessageWithSender = Message & {
+  sender: AuthUserReference | null;
+};
 
 export interface Admin {
   id: string;
