@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ArrowRight, LoaderCircle, X } from "lucide-react";
 import Link from 'next/link'
-import { getAdminPath } from "@/lib/adminAccess";
 import { supabase } from "@/lib/supabase-client";
 
 type Props = {
@@ -31,6 +30,12 @@ export default function AuthEntryButton({
     "checking" | "google" | "github" | null
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  function getAuthLandingPath() {
+    return returnTo
+      ? `/home/project?next=${encodeURIComponent(returnTo)}`
+      : "/home/project";
+  }
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,9 +70,7 @@ export default function AuthEntryButton({
       if (userError) throw userError;
 
       if (userData.user) {
-        router.push(
-          getAdminPath(userData.user.id) ?? returnTo ?? "/home/project"
-        );
+        router.push(getAuthLandingPath());
         return;
       }
 
@@ -92,7 +95,7 @@ export default function AuthEntryButton({
         provider,
         options: {
           redirectTo: new URL(
-            returnTo ?? "/home/project",
+            getAuthLandingPath(),
             window.location.origin
           ).toString(),
         },

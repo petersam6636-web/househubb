@@ -10,7 +10,6 @@ import {useGSAP} from '@gsap/react';
 import { supabase } from "@/lib/supabase-client";
 import PasswordStrengthFeedback from "@/components/PasswordStrengthFeedback";
 import PasswordVisibilityToggle from "@/components/PasswordVisibilityToggle";
-import { getAdminPath } from "@/lib/adminAccess";
 import { getSafeAuthReturnPath } from "@/lib/authRedirect";
 import {
   isStrongPassword,
@@ -70,8 +69,9 @@ export default function RegisterPage() {
           return;
         }
 
-        const adminPath = getAdminPath(data.user.id);
-        router.replace(adminPath ?? postAuthPath);
+        router.replace(
+          `/home/project?next=${encodeURIComponent(postAuthPath)}`
+        );
         return;
       }
 
@@ -92,8 +92,9 @@ export default function RegisterPage() {
       }
 
       if (data.session) {
-        const adminPath = data.user ? getAdminPath(data.user.id) : null;
-        router.replace(adminPath ?? postAuthPath);
+        router.replace(
+          `/home/project?next=${encodeURIComponent(postAuthPath)}`
+        );
         return;
       }
 
