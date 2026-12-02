@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LoaderCircle,
   LogOut,
+  MessageCircle,
   Receipt,
   Search,
   Settings,
@@ -299,6 +300,18 @@ export default function Header() {
                   </button>
                 );
               })}
+
+              <Link
+                href="/home/messages"
+                aria-label="Announcements"
+                title="Announcements"
+                className="flex size-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:size-auto sm:gap-1.5 sm:px-2 sm:py-2 md:px-2.5 lg:px-3"
+              >
+                <MessageCircle size={16} />
+                <span className="hidden text-[11px] font-semibold sm:inline md:hidden lg:inline lg:text-xs">
+                  Messages
+                </span>
+              </Link>
 
               {navigation.map((item) => (
                 <button

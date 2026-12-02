@@ -4,10 +4,11 @@ import { useState, type FormEvent } from "react";
 import {
   Check,
   LoaderCircle,
-  MessageCircle,
+  Megaphone,
   Send,
   ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 
 export default function AdminSupportPanel() {
   const [context, setContext] = useState("");
@@ -26,7 +27,7 @@ export default function AdminSupportPanel() {
     setSent(false);
 
     try {
-      const response = await fetch("/api/admin/messages", {
+      const response = await fetch("/api/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ context: message }),
@@ -40,18 +41,18 @@ export default function AdminSupportPanel() {
           "error" in result &&
           typeof result.error === "string"
             ? result.error
-            : "Your message could not be sent. Please try again.";
+            : "The announcement could not be published. Please try again.";
         throw new Error(messageFromServer);
       }
 
       setContext("");
       setSent(true);
     } catch (error) {
-      console.error("Unable to send the support message.", error);
+      console.error("Unable to publish the announcement.", error);
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "Your message could not be sent. Please try again."
+          : "The announcement could not be published. Please try again."
       );
     } finally {
       setIsSending(false);
@@ -62,15 +63,15 @@ export default function AdminSupportPanel() {
     <section className="mx-auto w-full max-w-2xl overflow-hidden rounded-[28px] border border-emerald-300/10 bg-[#0b171c] shadow-[0_28px_90px_rgba(0,0,0,0.4)]">
       <header className="flex items-center gap-3 border-b border-white/[0.07] bg-[#102127] px-5 py-4 sm:px-7">
         <div className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300">
-          <MessageCircle size={23} />
+          <Megaphone size={23} />
           <span className="absolute bottom-0 right-0 size-3 rounded-full border-2 border-[#102127] bg-emerald-400" />
         </div>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-semibold text-white">
-            HouseHub Support
+            HouseHub announcements
           </h1>
           <p className="mt-0.5 text-xs text-emerald-200/70">
-            Private support message
+            Broadcast to all users
           </p>
         </div>
         <div className="hidden items-center gap-1.5 rounded-full border border-emerald-300/10 bg-emerald-400/[0.06] px-3 py-1.5 text-[10px] font-medium text-emerald-200 sm:flex">
@@ -82,14 +83,14 @@ export default function AdminSupportPanel() {
       <div className="space-y-6 bg-[radial-gradient(ellipse_at_top,rgba(16,54,49,0.35),transparent_65%)] px-5 py-7 sm:px-8 sm:py-9">
         <div className="mx-auto max-w-md text-center">
           <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-emerald-300/15 bg-emerald-400/[0.08] text-emerald-300">
-            <MessageCircle size={25} />
+            <Megaphone size={25} />
           </div>
           <h2 className="mt-4 text-xl font-semibold tracking-tight text-white sm:text-2xl">
-            How can we help?
+            Share an announcement
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-400">
-            Send a message directly to the support team. This is a simple
-            message form, not a live chat.
+            Write a message for all users to read. This is a broadcast, not a
+            live chat.
           </p>
         </div>
 
@@ -98,20 +99,20 @@ export default function AdminSupportPanel() {
           className="rounded-2xl border border-white/[0.07] bg-[#0a1418]/90 p-4 sm:p-5"
         >
           <label
-            htmlFor="support-message"
+            htmlFor="announcement-message"
             className="mb-2 block text-xs font-semibold text-slate-200"
           >
-            Your message
+            Announcement
           </label>
           <textarea
-            id="support-message"
+            id="announcement-message"
             value={context}
             onChange={(event) => {
               setContext(event.target.value);
               setSent(false);
               setErrorMessage(null);
             }}
-            placeholder="Tell us what you need help with..."
+            placeholder="Write an announcement for your users..."
             rows={6}
             required
             className="min-h-36 w-full resize-y rounded-xl border border-white/[0.08] bg-[#071015] px-4 py-3 text-sm leading-6 text-white outline-none transition placeholder:text-slate-500 focus:border-emerald-300/40 focus:ring-2 focus:ring-emerald-400/10"
@@ -132,13 +133,13 @@ export default function AdminSupportPanel() {
               className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-300/15 bg-emerald-400/[0.06] px-3 py-2.5 text-xs text-emerald-200"
             >
               <Check size={15} />
-              Message sent to support.
+              Announcement published for all users.
             </p>
           )}
 
           <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[11px] leading-5 text-slate-500">
-              Your message will be sent privately.
+              Everyone with an account can view this announcement.
             </p>
             <button
               type="submit"
@@ -150,10 +151,17 @@ export default function AdminSupportPanel() {
               ) : (
                 <Send size={16} />
               )}
-              {isSending ? "Sending..." : "Send message"}
+              {isSending ? "Publishing..." : "Publish announcement"}
             </button>
           </div>
         </form>
+
+        <Link
+          href="/home/messages"
+          className="mx-auto flex min-h-10 w-fit items-center rounded-xl px-4 text-xs font-medium text-emerald-200/80 transition hover:bg-emerald-400/[0.06] hover:text-emerald-100"
+        >
+          View the announcement feed
+        </Link>
       </div>
     </section>
   );
