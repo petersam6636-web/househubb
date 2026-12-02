@@ -606,7 +606,7 @@ export default function AdminBroadcastComposer() {
 
   return (
     <section className="flex h-[calc(100dvh-4rem)] min-h-[32rem] w-full flex-col">
-      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-1.5 sm:px-2">
 
         {/* HEADER */}
 
@@ -865,13 +865,13 @@ export default function AdminBroadcastComposer() {
 
             {/* TEXT INPUT */}
 
-            <div className="flex items-end gap-2 rounded-2xl border border-white/[0.10] px-2 py-2 transition-colors focus-within:border-blue-400/40 sm:gap-3 sm:px-3">
+            <div className="flex items-start gap-2 rounded-2xl border border-white/[0.10] px-2 py-2 transition-colors focus-within:border-blue-400/40 sm:gap-3 sm:px-3">
               <button
                 type="button"
                 onClick={() => setPickerOpen((previous) => !previous)}
                 aria-label="Add attachment"
                 aria-expanded={pickerOpen}
-                className="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-blue-400/30 hover:text-blue-300"
+                className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-blue-400/30 hover:text-blue-300"
               >
                 <Paperclip size={15} />
               </button>
@@ -893,7 +893,7 @@ export default function AdminBroadcastComposer() {
                 }}
                 placeholder="Write an update..."
                 rows={1}
-                className="block max-h-24 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-1 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-slate-500 sm:px-2"
+                className="admin-broadcast-textarea block max-h-24 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-slate-500 sm:px-2"
               />
 
               <button
@@ -905,7 +905,7 @@ export default function AdminBroadcastComposer() {
                   isSending ||
                   (!context.trim() && selectedAttachments.length === 0)
                 }
-                className="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {isSending ? (
                   <LoaderCircle size={14} className="animate-spin" />

@@ -205,6 +205,14 @@ a {
   display: none;
 }
 
+.admin-broadcast-textarea {
+  scrollbar-width: none;
+}
+
+.admin-broadcast-textarea::-webkit-scrollbar {
+  display: none;
+}
+
 .premium-scrollbar {
   scrollbar-color: rgb(96 165 250 / 40%) rgb(255 255 255 / 4%);
   scrollbar-width: thin;
