@@ -114,7 +114,7 @@ export type DailyJob = {
   created_at: string;
 };
 
-
+ 
 export type StudentFeedback = {
   id: string;
   student_id: string;
@@ -166,13 +166,24 @@ export type Transaction = {
 
 
 
+
+export interface MessageAttachment {
+  name: string;
+  path: string;
+  type: string;
+  size: number;
+}
+
 export interface Message {
   id: string;
   sender_id: SupabaseAuthUser["id"];
-  context: string;
+  context: string | null;
+  files: MessageAttachment[] | null;
+  documents: MessageAttachment[] | null;
   created_at: string;
   is_read: boolean;
 }
+
 
 export type AuthUserReference = Pick<SupabaseAuthUser, "id" | "email">;
 
