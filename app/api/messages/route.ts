@@ -1,9 +1,51 @@
 import { NextResponse } from "next/server";
 import { ADMIN_USER_ID } from "@/lib/adminAccess";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
+import type { MessageAttachment } from "@/types";
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isMessageAttachment(value: unknown): value is MessageAttachment {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    typeof value.path === "string" &&
+    typeof value.type === "string" &&
+    typeof value.size === "number" &&
+    (value.url === undefined || typeof value.url === "string")
+  );
+}
+
+function isSerializedAttachments(value: unknown): value is string | null {
+  if (value === null || value === undefined) return true;
+  if (typeof value !== "string") return false;
+
+  try {
+    const attachments: unknown = JSON.parse(value);
+    return (
+      Array.isArray(attachments) &&
+      attachments.every(isMessageAttachment)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function containsSerializedAttachments(value: string | null) {
+  if (!value) return false;
+
+  try {
+    const attachments: unknown = JSON.parse(value);
+    return Array.isArray(attachments) && attachments.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 export async function GET(request: Request) {
@@ -51,7 +93,7 @@ export async function GET(request: Request) {
 
   const { data: messages, error } = await supabase
     .from("messages")
-    .select("id, sender_id, context, created_at, is_read")
+    .select("id, sender_id, context, files, documents, created_at, is_read")
     .eq("sender_id", ADMIN_USER_ID)
     .order("created_at", { ascending: false });
 
@@ -102,8 +144,7 @@ export async function PATCH(request: Request) {
   }
 
   if (
-    typeof body !== "object" ||
-    body === null ||
+    !isRecord(body) ||
     !("ids" in body) ||
     !isStringArray(body.ids) ||
     body.ids.length === 0
@@ -165,23 +206,44 @@ export async function POST(request: Request) {
     );
   }
 
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    !("context" in body) ||
-    typeof body.context !== "string" ||
-    !body.context.trim()
-  ) {
+  if (!isRecord(body)) {
     return NextResponse.json(
-      { error: "Write an announcement before publishing." },
+      { error: "The announcement request was invalid." },
       { status: 400 }
     );
   }
 
-  const { error: insertError } = await supabase.from("messages").insert({
-    sender_id: ADMIN_USER_ID,
-    context: body.context.trim(),
-  });
+  const context = body.context;
+  const files = body.files ?? null;
+  const documents = body.documents ?? null;
+
+  if (
+    (context !== null && context !== undefined && typeof context !== "string") ||
+    !isSerializedAttachments(files) ||
+    !isSerializedAttachments(documents) ||
+    (!(typeof context === "string" && context.trim()) &&
+      !containsSerializedAttachments(files) &&
+      !containsSerializedAttachments(documents))
+  ) {
+    return NextResponse.json(
+      { error: "Add a message, image, or document before publishing." },
+      { status: 400 }
+    );
+  }
+
+  const { data: message, error: insertError } = await supabase
+    .from("messages")
+    .insert({
+      sender_id: ADMIN_USER_ID,
+      context:
+        typeof context === "string" && context.trim()
+          ? context.trim()
+          : null,
+      files,
+      documents,
+    })
+    .select("id, sender_id, context, files, documents, created_at, is_read")
+    .single();
 
   if (insertError) {
     console.error("Unable to save the announcement.", insertError);
@@ -191,5 +253,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ sent: true }, { status: 201 });
+  return NextResponse.json({ sent: true, message }, { status: 201 });
 }

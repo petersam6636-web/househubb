@@ -167,21 +167,24 @@ export type Transaction = {
 
 
 
-export interface MessageAttachment {
-  name: string;
-  path: string;
-  type: string;
-  size: number;
-}
+
 
 export interface Message {
   id: string;
   sender_id: SupabaseAuthUser["id"];
   context: string | null;
-  files: MessageAttachment[] | null;
-  documents: MessageAttachment[] | null;
+  files: string | null;
+  documents: string | null;
   created_at: string;
   is_read: boolean;
+}
+
+export interface MessageAttachment {
+  name: string;
+  path: string;
+  type: string;
+  size: number;
+  url?: string;
 }
 
 

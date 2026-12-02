@@ -147,7 +147,9 @@ export default function Header() {
 
     async function loadUnreadCount() {
       try {
-        const response = await fetch("/api/messages?unreadCount=true");
+        const response = await fetch("/api/messages?unreadCount=true", {
+          cache: "no-store",
+        });
         const result: unknown = await response.json();
 
         if (!response.ok) {

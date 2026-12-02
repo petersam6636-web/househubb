@@ -17,7 +17,6 @@ import {
   FileText,
   X,
   LoaderCircle,
-  ShieldCheck,
   Download,
   Plus,
   Check,
@@ -27,9 +26,18 @@ import {
 
 import {supabase} from "@/lib/supabase-client";
 import type { Message, MessageAttachment } from "@/types";
+import {
+  normalizeMessage,
+  parseMessageAttachments,
+  serializeMessageAttachments,
+} from "@/lib/messageData";
 
 type AttachmentKind = "image" | "document";
 type Bucket = "files" | "docu";
+type DisplayMessage = Omit<Message, "files" | "documents"> & {
+  files: MessageAttachment[];
+  documents: MessageAttachment[];
+};
 
 interface PendingAttachment {
   id: string;
@@ -84,57 +92,23 @@ function formatSize(size: number): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function normalizeAttachments(value: unknown): MessageAttachment[] {
-  if (!Array.isArray(value)) return [];
-
-  return value.filter((item): item is MessageAttachment => {
-    if (!isRecord(item)) return false;
-
-    return (
-      typeof item.name === "string" &&
-      typeof item.path === "string" &&
-      typeof item.type === "string" &&
-      typeof item.size === "number"
-    );
-  });
-}
-
-function normalizeMessage(value: unknown): Message | null {
-  if (!isRecord(value)) return null;
-
-  const files = normalizeAttachments(value.files);
-  const documents = normalizeAttachments(value.documents);
-
-  const context =
-    typeof value.context === "string" ? value.context : null;
-
-  // Do not discard messages that contain only an attachment.
-  if (!context?.trim() && files.length === 0 && documents.length === 0) {
-    return null;
-  }
-
-  return {
-    id: String(value.id ?? crypto.randomUUID()),
-    sender_id: (typeof value.sender_id === "string"
-      ? value.sender_id
-      : "") as Message["sender_id"],
-    context,
-    files,
-    documents,
-    created_at:
-      typeof value.created_at === "string"
-        ? value.created_at
-        : new Date().toISOString(),
-    is_read: typeof value.is_read === "boolean" ? value.is_read : false,
-  };
-}
-
 function storageKey(bucket: Bucket, path: string): string {
   return `${bucket}:${path}`;
 }
 
+function normalizeDisplayMessage(value: unknown): DisplayMessage | null {
+  const message = normalizeMessage(value);
+  if (!message) return null;
+
+  return {
+    ...message,
+    files: parseMessageAttachments(message.files),
+    documents: parseMessageAttachments(message.documents),
+  };
+}
+
 export default function AdminBroadcastComposer() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [context, setContext] = useState("");
 
   const [selectedAttachments, setSelectedAttachments] = useState<
@@ -174,11 +148,15 @@ export default function AdminBroadcastComposer() {
           cache: "no-store",
         });
 
-        if (!response.ok) {
-          throw new Error("Unable to load messages.");
-        }
+        const result: unknown = await response.json().catch(() => null);
 
-        const result: unknown = await response.json();
+        if (!response.ok) {
+          const errorMessage =
+            isRecord(result) && typeof result.error === "string"
+              ? result.error
+              : `Unable to load messages (${response.status}).`;
+          throw new Error(errorMessage);
+        }
 
         let rows: unknown[] = [];
 
@@ -193,8 +171,8 @@ export default function AdminBroadcastComposer() {
         }
 
         const normalized = rows
-          .map(normalizeMessage)
-          .filter((item): item is Message => item !== null)
+          .map(normalizeDisplayMessage)
+          .filter((item): item is DisplayMessage => item !== null)
           .sort(
             (a, b) =>
               new Date(a.created_at).getTime() -
@@ -251,11 +229,28 @@ export default function AdminBroadcastComposer() {
     async function loadUrls() {
       const requests = messages.flatMap((message) => [
         ...(message.files ?? []).map(async (file) => {
+          if (/^https?:\/\//i.test(file.path)) {
+            return {
+              key: storageKey("files", file.path),
+              url: file.url ?? file.path,
+            };
+          }
+
           const { data, error } = await supabase.storage
             .from("files")
             .createSignedUrl(file.path, 60 * 60);
 
-          if (error || !data?.signedUrl) return null;
+          if (error || !data?.signedUrl) {
+            if (file.url) {
+              return {
+                key: storageKey("files", file.path),
+                url: file.url,
+              };
+            }
+            throw new Error(
+              `Unable to load ${file.name}: ${error?.message ?? "No file URL was returned."}`
+            );
+          }
 
           return {
             key: storageKey("files", file.path),
@@ -264,11 +259,28 @@ export default function AdminBroadcastComposer() {
         }),
 
         ...(message.documents ?? []).map(async (file) => {
+          if (/^https?:\/\//i.test(file.path)) {
+            return {
+              key: storageKey("docu", file.path),
+              url: file.url ?? file.path,
+            };
+          }
+
           const { data, error } = await supabase.storage
             .from("docu")
             .createSignedUrl(file.path, 60 * 60);
 
-          if (error || !data?.signedUrl) return null;
+          if (error || !data?.signedUrl) {
+            if (file.url) {
+              return {
+                key: storageKey("docu", file.path),
+                url: file.url,
+              };
+            }
+            throw new Error(
+              `Unable to load ${file.name}: ${error?.message ?? "No file URL was returned."}`
+            );
+          }
 
           return {
             key: storageKey("docu", file.path),
@@ -277,17 +289,23 @@ export default function AdminBroadcastComposer() {
         }),
       ]);
 
-      const results = await Promise.all(requests);
+      try {
+        const results = await Promise.all(requests);
+        if (!active) return;
 
-      if (!active) return;
+        const urls: Record<string, string> = {};
+        results.forEach((result) => {
+          urls[result.key] = result.url;
+        });
 
-      const urls: Record<string, string> = {};
-
-      results.forEach((result) => {
-        if (result) urls[result.key] = result.url;
-      });
-
-      setAttachmentUrls(urls);
+        setAttachmentUrls(urls);
+      } catch (error) {
+        if (active) {
+          setLoadError(
+            error instanceof Error ? error.message : "Unable to load attachments."
+          );
+        }
+      }
     }
 
     if (messages.length > 0) {
@@ -419,11 +437,16 @@ export default function AdminBroadcastComposer() {
 
       uploadedObjects.push({ bucket, path });
 
+      const { data: publicUrlData } = supabase.storage
+        .from(bucket)
+        .getPublicUrl(path);
+
       const metadata: MessageAttachment = {
         name: attachment.file.name,
         path,
         type: attachment.file.type,
         size: attachment.file.size,
+        url: publicUrlData.publicUrl,
       };
 
       if (bucket === "files") {
@@ -484,7 +507,11 @@ export default function AdminBroadcastComposer() {
       const { data: authData, error: authError } =
         await supabase.auth.getUser();
 
-      if (authError || !authData.user) {
+      if (authError) {
+        throw new Error(authError.message);
+      }
+
+      if (!authData.user) {
         throw new Error("Please sign in before sending a message.");
       }
 
@@ -498,10 +525,8 @@ export default function AdminBroadcastComposer() {
         },
         body: JSON.stringify({
           context: messageText || null,
-          files: uploaded.files.length ? uploaded.files : null,
-          documents: uploaded.documents.length
-            ? uploaded.documents
-            : null,
+          files: serializeMessageAttachments(uploaded.files),
+          documents: serializeMessageAttachments(uploaded.documents),
         }),
       });
 
@@ -520,8 +545,8 @@ export default function AdminBroadcastComposer() {
         id: crypto.randomUUID(),
         sender_id: authData.user.id,
         context: messageText || null,
-        files: uploaded.files,
-        documents: uploaded.documents,
+        files: serializeMessageAttachments(uploaded.files),
+        documents: serializeMessageAttachments(uploaded.documents),
         created_at: new Date().toISOString(),
         is_read: false,
       };
@@ -533,12 +558,19 @@ export default function AdminBroadcastComposer() {
             ? result.data
             : null;
 
-      const newMessage = returnedMessage
-        ? normalizeMessage({
-            ...fallbackMessage,
-            ...returnedMessage,
-          }) ?? fallbackMessage
-        : fallbackMessage;
+      const newMessage =
+        normalizeDisplayMessage(
+        returnedMessage
+          ? {
+              ...fallbackMessage,
+              ...returnedMessage,
+            }
+          : fallbackMessage
+        ) ?? {
+          ...fallbackMessage,
+          files: uploaded.files,
+          documents: uploaded.documents,
+        };
 
       setMessages((previous) => [...previous, newMessage]);
 
@@ -575,7 +607,7 @@ export default function AdminBroadcastComposer() {
 
         {/* HEADER */}
 
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.07] py-5">
+        <header className="flex shrink-0 items-center gap-3 border-b border-white/[0.07] py-3">
           <div className="flex items-center gap-3">
             <div className="flex size-11 items-center justify-center rounded-2xl border border-blue-400/20 text-blue-400">
               <Megaphone size={21} />
@@ -585,35 +617,17 @@ export default function AdminBroadcastComposer() {
               <h1 className="text-base font-bold text-white sm:text-lg">
                 Announcements
               </h1>
-
-              <p className="mt-1 text-xs text-slate-400">
-                Share important updates with your users
-              </p>
             </div>
           </div>
-
-          <span className="hidden items-center gap-2 rounded-full border border-blue-400/15 px-3 py-2 text-[11px] text-blue-300 sm:flex">
-            <ShieldCheck size={14} />
-            Admin broadcast
-          </span>
         </header>
 
         {/* MESSAGE FEED */}
 
         <main className="flex min-h-0 flex-1 flex-col py-5">
-          <div className="mb-4 flex shrink-0 items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-white">
-                Published messages
-              </h2>
-
-              <p className="mt-1 text-xs text-slate-500">
-                Your announcement history
-              </p>
-            </div>
-
+          <div className="mb-2 flex shrink-0 justify-end">
             <span className="text-xs text-slate-500">
-              {messages.length} messages
+              {messages.length}{" "}
+              {messages.length === 1 ? "announcement" : "announcements"}
             </span>
           </div>
 
@@ -800,22 +814,8 @@ export default function AdminBroadcastComposer() {
 
         {/* MESSAGE COMPOSER */}
 
-        <footer className="relative shrink-0 border-t border-white/[0.08] py-4">
+        <footer className="relative shrink-0 border-t border-white/[0.08] py-2">
           <form onSubmit={(event) => void handleSubmit(event)}>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-white">
-                  Write an announcement
-                </h3>
-
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Attach images, documents or write a message.
-                </p>
-              </div>
-
-              <ShieldCheck size={16} className="text-blue-400" />
-            </div>
-
             {/* SELECTED ATTACHMENTS */}
 
             {selectedAttachments.length > 0 && (
@@ -823,17 +823,17 @@ export default function AdminBroadcastComposer() {
                 {selectedAttachments.map((item) => (
                   <div
                     key={item.id}
-                    className="flex min-w-0 items-center gap-3 rounded-xl border border-blue-400/20 p-2.5"
+                    className="flex min-w-0 items-center gap-2 rounded-xl border border-blue-400/20 p-2"
                   >
                     {item.previewUrl ? (
                       <img
                         src={item.previewUrl}
                         alt={item.file.name}
-                        className="size-12 shrink-0 rounded-lg object-cover"
+                        className="size-9 shrink-0 rounded-lg object-cover"
                       />
                     ) : (
-                      <div className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-blue-400/15 text-blue-300">
-                        <FileText size={19} />
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-blue-400/15 text-blue-300">
+                        <FileText size={16} />
                       </div>
                     )}
 
@@ -851,7 +851,7 @@ export default function AdminBroadcastComposer() {
                       type="button"
                       onClick={() => removeAttachment(item.id)}
                       aria-label={`Remove ${item.file.name}`}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-400/10 hover:text-rose-300"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-rose-400/10 hover:text-rose-300"
                     >
                       <X size={15} />
                     </button>
@@ -873,13 +873,13 @@ export default function AdminBroadcastComposer() {
                   const textarea = event.currentTarget;
                   textarea.style.height = "auto";
                   textarea.style.height = `${Math.min(
-                    Math.max(textarea.scrollHeight, 80),
-                    180
+                    Math.max(textarea.scrollHeight, 44),
+                    92
                   )}px`;
                 }}
-                placeholder="Write an important update for your users..."
-                rows={2}
-                className="block max-h-44 min-h-20 w-full resize-none bg-transparent px-4 py-4 text-sm leading-6 text-white outline-none placeholder:text-slate-500"
+                placeholder="Write an update..."
+                rows={1}
+                className="mx-auto block max-h-24 min-h-11 w-full max-w-4xl resize-none bg-transparent px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-500"
               />
 
               <div className="flex items-center justify-between gap-3 border-t border-white/[0.06] px-3 py-3 sm:px-4">
@@ -889,31 +889,26 @@ export default function AdminBroadcastComposer() {
                     onClick={() => setPickerOpen((previous) => !previous)}
                     aria-label="Add attachment"
                     aria-expanded={pickerOpen}
-                    className="flex size-10 items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-blue-400/30 hover:text-blue-300"
+                    className="flex size-9 items-center justify-center rounded-xl border border-white/[0.08] text-slate-400 transition hover:border-blue-400/30 hover:text-blue-300"
                   >
-                    <Paperclip size={17} />
+                    <Paperclip size={15} />
                   </button>
-
-                  <span className="hidden text-[10px] text-slate-500 sm:block">
-                    Add image or document
-                  </span>
                 </div>
 
                 <button
                   type="submit"
+                  aria-label={isSending ? "Publishing announcement" : "Publish announcement"}
                   disabled={
                     isSending ||
                     (!context.trim() && selectedAttachments.length === 0)
                   }
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex size-9 items-center justify-center rounded-xl bg-blue-600 text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {isSending ? (
-                    <LoaderCircle size={15} className="animate-spin" />
+                    <LoaderCircle size={14} className="animate-spin" />
                   ) : (
-                    <Send size={15} />
+                    <Send size={14} />
                   )}
-
-                  {isSending ? "Sending..." : "Publish"}
                 </button>
               </div>
             </div>

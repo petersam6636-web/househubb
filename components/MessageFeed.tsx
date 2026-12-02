@@ -4,32 +4,37 @@ import { useEffect, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
+  Download,
+  FileText,
   LoaderCircle,
   Mail,
   Megaphone,
 } from "lucide-react";
 import { ADMIN_USER_ID } from "@/lib/adminAccess";
+import {
+  normalizeMessage,
+  parseMessageAttachments,
+} from "@/lib/messageData";
 import { supabase } from "@/lib/supabase-client";
-import type { Message } from "@/types";
+import type { Message, MessageAttachment } from "@/types";
 
-type BroadcastMessage = Pick<
-  Message,
-  "id" | "context" | "created_at" | "is_read"
->;
+type InboxMessage = Omit<Message, "files" | "documents"> & {
+  files: MessageAttachment[];
+  documents: MessageAttachment[];
+};
 
-function isBroadcastMessage(value: unknown): value is BroadcastMessage {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof value.id === "string" &&
-    "context" in value &&
-    typeof value.context === "string" &&
-    "created_at" in value &&
-    typeof value.created_at === "string" &&
-    "is_read" in value &&
-    typeof value.is_read === "boolean"
-  );
+type AttachmentBucket = "files" | "docu";
+
+function normalizeInboxMessage(value: unknown): InboxMessage | null {
+  const message = normalizeMessage(value);
+  if (!message || message.sender_id !== ADMIN_USER_ID) return null;
+
+  const { files, documents, ...fields } = message;
+  return {
+    ...fields,
+    files: parseMessageAttachments(files),
+    documents: parseMessageAttachments(documents),
+  };
 }
 
 function getRecordId(value: unknown) {
@@ -44,8 +49,8 @@ function getRecordId(value: unknown) {
   return null;
 }
 
-function mergeMessages(...groups: BroadcastMessage[][]) {
-  const messagesById = new Map<string, BroadcastMessage>();
+function mergeMessages(...groups: InboxMessage[][]) {
+  const messagesById = new Map<string, InboxMessage>();
   for (const group of groups) {
     for (const message of group) {
       messagesById.set(message.id, message);
@@ -56,6 +61,10 @@ function mergeMessages(...groups: BroadcastMessage[][]) {
       new Date(second.created_at).getTime() -
       new Date(first.created_at).getTime()
   );
+}
+
+function storageKey(bucket: AttachmentBucket, path: string) {
+  return `${bucket}:${path}`;
 }
 
 async function getResponseError(response: Response, fallback: string) {
@@ -84,8 +93,24 @@ function formatMessageDate(value: string) {
   }).format(date);
 }
 
+function formatFileSize(size: number) {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function isPdf(attachment: MessageAttachment) {
+  return (
+    attachment.type === "application/pdf" ||
+    attachment.name.toLowerCase().endsWith(".pdf")
+  );
+}
+
 export default function MessageFeed() {
-  const [messages, setMessages] = useState<BroadcastMessage[]>([]);
+  const [messages, setMessages] = useState<InboxMessage[]>([]);
+  const [attachmentUrls, setAttachmentUrls] = useState<Record<string, string>>(
+    {}
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isMarkingRead, setIsMarkingRead] = useState<string | null>(null);
   const [expandedMessageId, setExpandedMessageId] = useState<string | null>(
@@ -99,7 +124,7 @@ export default function MessageFeed() {
 
     async function loadMessages() {
       try {
-        const response = await fetch("/api/messages");
+        const response = await fetch("/api/messages", { cache: "no-store" });
         if (!response.ok) {
           throw new Error(
             await getResponseError(response, "Announcements could not load")
@@ -116,13 +141,12 @@ export default function MessageFeed() {
           throw new Error("The announcement response was invalid.");
         }
 
-        const validMessages = result.messages.filter(isBroadcastMessage);
-        if (validMessages.length !== result.messages.length) {
-          throw new Error("The announcement response was invalid.");
-        }
+        const loadedMessages = result.messages
+          .map(normalizeInboxMessage)
+          .filter((message): message is InboxMessage => message !== null);
 
         if (active) {
-          setMessages((current) => mergeMessages(validMessages, current));
+          setMessages((current) => mergeMessages(loadedMessages, current));
         }
       } catch (error) {
         console.error("Unable to load announcements.", error);
@@ -159,12 +183,13 @@ export default function MessageFeed() {
             return;
           }
 
-          if (!isBroadcastMessage(payload.new)) {
+          const message = normalizeInboxMessage(payload.new);
+          if (!message) {
             console.error("Received an invalid realtime announcement.", payload);
             return;
           }
 
-          setMessages((current) => mergeMessages(current, [payload.new]));
+          setMessages((current) => mergeMessages(current, [message]));
         }
       )
       .subscribe((status, error) => {
@@ -185,6 +210,78 @@ export default function MessageFeed() {
       void supabase.removeChannel(channel);
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadAttachmentUrls() {
+      const requests = messages.flatMap((message) => [
+        ...message.files.map(async (file) => {
+          const key = storageKey("files", file.path);
+          if (/^https?:\/\//i.test(file.path)) {
+            return { key, url: file.url ?? file.path };
+          }
+
+          const { data, error } = await supabase.storage
+            .from("files")
+            .createSignedUrl(file.path, 60 * 60);
+          if (error || !data?.signedUrl) {
+            if (file.url) return { key, url: file.url };
+            throw new Error(
+              `Unable to open ${file.name}: ${error?.message ?? "No file URL was returned."}`
+            );
+          }
+          return { key, url: data.signedUrl };
+        }),
+        ...message.documents.map(async (file) => {
+          const key = storageKey("docu", file.path);
+          if (/^https?:\/\//i.test(file.path)) {
+            return { key, url: file.url ?? file.path };
+          }
+
+          const { data, error } = await supabase.storage
+            .from("docu")
+            .createSignedUrl(file.path, 60 * 60);
+          if (error || !data?.signedUrl) {
+            if (file.url) return { key, url: file.url };
+            throw new Error(
+              `Unable to open ${file.name}: ${error?.message ?? "No file URL was returned."}`
+            );
+          }
+          return { key, url: data.signedUrl };
+        }),
+      ]);
+
+      try {
+        const results = await Promise.all(requests);
+        if (!active) return;
+
+        const urls: Record<string, string> = {};
+        results.forEach(({ key, url }) => {
+          urls[key] = url;
+        });
+        setAttachmentUrls(urls);
+      } catch (error) {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : "Unable to load announcement attachments."
+          );
+        }
+      }
+    }
+
+    if (messages.length > 0) {
+      void loadAttachmentUrls();
+    } else {
+      setAttachmentUrls({});
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [messages]);
 
   async function markAsRead(messageId: string) {
     setIsMarkingRead(messageId);
@@ -220,7 +317,7 @@ export default function MessageFeed() {
     }
   }
 
-  function toggleMessage(message: BroadcastMessage) {
+  function toggleMessage(message: InboxMessage) {
     const closing = expandedMessageId === message.id;
     setExpandedMessageId(closing ? null : message.id);
 
@@ -230,8 +327,11 @@ export default function MessageFeed() {
   }
 
   return (
-    <main className="min-h-[calc(100dvh-72px)] bg-[#05070D] px-4 py-8 text-white sm:px-6 sm:py-12">
-      <div className="mx-auto w-full max-w-3xl">
+    <main className="relative min-h-[calc(100dvh-72px)] overflow-hidden bg-[#0B1220] px-4 py-8 text-white sm:px-6 sm:py-12">
+      <div className="pointer-events-none absolute -right-36 -top-32 size-[30rem] rounded-full bg-blue-500/[0.06] blur-[140px]" />
+      <div className="pointer-events-none absolute -left-40 top-[34rem] size-[25rem] rounded-full bg-sky-500/[0.035] blur-[130px]" />
+
+      <div className="relative mx-auto w-full max-w-3xl">
         <header className="mb-7 flex items-center gap-3">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-blue-400/15 bg-blue-500/[0.08] text-blue-300">
             <Mail size={20} />
@@ -265,7 +365,7 @@ export default function MessageFeed() {
         )}
 
         {isLoading ? (
-          <div className="flex min-h-40 items-center justify-center rounded-2xl border border-white/[0.07] bg-[#0B1424] text-sm text-slate-400">
+          <div className="flex min-h-40 items-center justify-center rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#101B2D] to-[#0B1220] text-sm text-slate-400">
             <LoaderCircle
               size={18}
               className="mr-2 animate-spin text-blue-300"
@@ -273,7 +373,7 @@ export default function MessageFeed() {
             Loading inbox...
           </div>
         ) : errorMessage && messages.length === 0 ? null : messages.length === 0 ? (
-          <section className="rounded-2xl border border-white/[0.07] bg-[#0B1424] px-5 py-14 text-center">
+          <section className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#101B2D] to-[#0B1220] px-5 py-14 text-center">
             <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-white/[0.07] bg-white/[0.03] text-slate-400">
               <Mail size={20} />
             </div>
@@ -288,11 +388,16 @@ export default function MessageFeed() {
           <ul className="space-y-3">
             {messages.map((message) => {
               const isExpanded = expandedMessageId === message.id;
+              const preview =
+                message.context?.trim() ||
+                (message.files.length > 0
+                  ? `${message.files.length} image${message.files.length === 1 ? "" : "s"}`
+                  : `${message.documents.length} document${message.documents.length === 1 ? "" : "s"}`);
 
               return (
                 <li
                   key={message.id}
-                  className={`overflow-hidden rounded-2xl border bg-[#0B1424] transition ${
+                  className={`overflow-hidden rounded-2xl border bg-gradient-to-br from-[#101B2D] to-[#0B1220] transition ${
                     message.is_read
                       ? "border-white/[0.07]"
                       : "border-blue-400/20 shadow-[0_12px_36px_rgba(37,99,235,0.08)]"
@@ -325,7 +430,7 @@ export default function MessageFeed() {
                         )}
                       </span>
                       <span className="mt-1 block truncate text-xs text-slate-400">
-                        {message.context}
+                        {preview}
                       </span>
                     </span>
                     <span className="hidden shrink-0 text-[11px] text-slate-500 sm:block">
@@ -350,9 +455,105 @@ export default function MessageFeed() {
                       <p className="mb-2 text-[10px] text-slate-500 sm:hidden">
                         {formatMessageDate(message.created_at)}
                       </p>
-                      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">
-                        {message.context}
-                      </p>
+
+                      {message.context?.trim() && (
+                        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">
+                          {message.context}
+                        </p>
+                      )}
+
+                      {message.files.length > 0 && (
+                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                          {message.files.map((file) => {
+                            const url =
+                              attachmentUrls[storageKey("files", file.path)];
+                            return (
+                              <div
+                                key={file.path}
+                                className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B1424]/70"
+                              >
+                                {url ? (
+                                  <a
+                                    href={url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <img
+                                      src={url}
+                                      alt={file.name}
+                                      loading="lazy"
+                                      className="max-h-80 w-full object-contain"
+                                    />
+                                  </a>
+                                ) : (
+                                  <div className="flex h-40 items-center justify-center text-blue-300">
+                                    <LoaderCircle
+                                      size={20}
+                                      className="animate-spin"
+                                    />
+                                  </div>
+                                )}
+                                <p className="truncate border-t border-white/[0.06] px-3 py-2 text-[11px] text-slate-400">
+                                  {file.name}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {message.documents.length > 0 && (
+                        <div className="mt-3 space-y-3">
+                          {message.documents.map((document) => {
+                            const url =
+                              attachmentUrls[storageKey("docu", document.path)];
+                            return (
+                              <div
+                                key={document.path}
+                                className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B1424]/70"
+                              >
+                                <div className="flex items-center gap-3 p-3">
+                                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-400/15 text-blue-300">
+                                    <FileText size={18} />
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-xs font-medium text-slate-200">
+                                      {document.name}
+                                    </span>
+                                    <span className="mt-1 block text-[10px] text-slate-500">
+                                      {formatFileSize(document.size)}
+                                    </span>
+                                  </span>
+                                  {url ? (
+                                    <a
+                                      href={url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      download={document.name}
+                                      aria-label={`Open ${document.name}`}
+                                      className="flex size-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-blue-400/10 hover:text-blue-300"
+                                    >
+                                      <Download size={16} />
+                                    </a>
+                                  ) : (
+                                    <LoaderCircle
+                                      size={15}
+                                      className="animate-spin text-slate-500"
+                                    />
+                                  )}
+                                </div>
+                                {url && isPdf(document) && (
+                                  <iframe
+                                    src={url}
+                                    title={document.name}
+                                    className="h-80 w-full border-t border-white/[0.06] bg-white"
+                                  />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </li>
