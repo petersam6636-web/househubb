@@ -162,6 +162,26 @@ export type Transaction = {
   updated_at: string;
 };
 
+export interface ConversationMember {
+  id: string;
+  conversation_id: string;
+  user_id: string;
+  created_at: string;
+}
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  context: string;
+  created_at: string;
+  is_read: boolean;
+}
+
+export interface Admin {
+  id: string;
+  admin_id: string;
+}
 
 // Student has many related records
 export type StudentDetailsWithRelations = {
@@ -197,6 +217,7 @@ export type StudentDetailsWithRelations = {
   fees: StudentFee[];
   messages: StudentMessage[];
   feedback: StudentFeedback[];
+  meesages: Message[];
   semester_jobs: StudentSemesterJob[];
   part_time_jobs: StudentPartTimeJob[];
 };
@@ -261,3 +282,16 @@ export type ProjectSummary = Pick<
   | "user_id"
   | "created_at"
 >;
+
+export interface Conversation {
+  id: string;
+  created_at: string;
+}
+
+
+// ======================================
+// SUPABASE CHAT RELATION TYPES
+// ======================================
+
+
+

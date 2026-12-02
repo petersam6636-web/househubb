@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { ADMIN_USER_ID } from "@/lib/adminAccess";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 type AdminPageProps = {
@@ -38,19 +39,10 @@ async function AdminPageContent({ searchParams }: AdminPageProps) {
     redirect("/home");
   }
 
-  const { data: admin, error: adminError } = await supabase
-    .from("Admins")
-    .select("admin_id")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (adminError) {
-    throw adminError;
-  }
-
   if (
-    !admin?.admin_id ||
-    (id !== undefined && (typeof id !== "string" || id !== admin.admin_id))
+    user.id !== ADMIN_USER_ID ||
+    typeof id !== "string" ||
+    id !== ADMIN_USER_ID
   ) {
     redirect("/home");
   }

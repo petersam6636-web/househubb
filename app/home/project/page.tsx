@@ -36,18 +36,9 @@ async function ProjectPageContent({ searchParams }: ProjectPageProps) {
   }
 
   if (user) {
-    const { data: admin, error: adminError } = await supabase
-      .from("Admins")
-      .select("admin_id")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (adminError) {
-      throw adminError;
-    }
-
-    if (admin?.admin_id) {
-      redirect(getAdminPath(admin.admin_id));
+    const adminPath = getAdminPath(user.id);
+    if (adminPath) {
+      redirect(adminPath);
     }
 
     if (returnTo) {
