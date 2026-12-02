@@ -162,16 +162,10 @@ export type Transaction = {
   updated_at: string;
 };
 
-export interface ConversationMember {
-  id: string;
-  conversation_id: string;
-  user_id: string;
-  created_at: string;
-}
+
 
 export interface Message {
   id: string;
-  conversation_id: string;
   sender_id: string;
   context: string;
   created_at: string;

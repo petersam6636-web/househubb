@@ -197,6 +197,14 @@ a {
   display: none;
 }
 
+.share-results-scroll {
+  scrollbar-width: none;
+}
+
+.share-results-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .premium-scrollbar {
   scrollbar-color: rgb(96 165 250 / 40%) rgb(255 255 255 / 4%);
   scrollbar-width: thin;

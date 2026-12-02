@@ -387,7 +387,7 @@ export default function SettingsPage() {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="share-results-overlay fixed inset-0 z-[1150] h-dvh w-full overflow-x-hidden overflow-y-auto overscroll-contain bg-[#05070D] text-white"
+            className="share-results-overlay fixed inset-0 z-[1150] h-dvh w-full overflow-hidden overscroll-none bg-[#05070D] text-white"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) {
                 closeShareResults();
@@ -401,14 +401,14 @@ export default function SettingsPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="share-results-title"
-              className={`relative mx-auto flex min-h-dvh w-full ${
+              className={`relative mx-auto flex h-dvh max-h-dvh w-full ${
                 selectedShareProject
-                  ? "max-w-md items-center justify-center px-4 py-6"
-                  : "max-w-6xl flex-col px-4 py-6 sm:px-6 sm:py-9"
+                  ? "max-w-md items-center justify-center overflow-hidden px-4 py-4"
+                  : "max-w-6xl flex-col overflow-hidden px-4 py-6 sm:px-6 sm:py-9"
               }`}
             >
               {selectedShareProject ? (
-                <div className="relative w-full rounded-[24px] border border-blue-400/15 bg-[#080f1c] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.4)] sm:p-6">
+                <div className="share-results-scroll relative max-h-full w-full overflow-y-auto rounded-[24px] border border-blue-400/15 bg-[#080f1c] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.4)] sm:p-6">
                   <button
                     type="button"
                     onClick={closeShareResults}
@@ -518,69 +518,71 @@ export default function SettingsPage() {
                     </button>
                   </div>
 
-                  {isLoadingShareProjects ? (
-                    <div className="flex flex-1 items-center justify-center py-16 text-sm text-slate-400">
-                      <LoaderCircle
-                        size={18}
-                        className="mr-2 animate-spin text-blue-300"
-                      />
-                      Loading your projects...
-                    </div>
-                  ) : shareProjectsError ? (
-                    <div
-                      role="alert"
-                      className="mt-8 rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] p-5 text-sm text-rose-200"
-                    >
-                      {shareProjectsError}
-                    </div>
-                  ) : shareProjects.length > 0 ? (
-                    <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                      {shareProjects.map((project) => (
-                        <button
-                          key={project.id}
-                          type="button"
-                          onClick={() => selectShareProject(project)}
-                          className="group flex min-h-32 items-center gap-4 rounded-2xl border border-white/[0.08] bg-[#0B1424]/90 p-4 text-left transition hover:border-blue-400/30 hover:bg-blue-500/[0.06]"
-                        >
-                          {project.logo_image ? (
-                            <img
-                              src={project.logo_image}
-                              alt=""
-                              className="size-12 shrink-0 rounded-xl border border-white/10 bg-[#080D18] object-cover"
+                  <div className="share-results-scroll mt-6 min-h-0 flex-1 overflow-y-auto overscroll-contain sm:mt-8">
+                    {isLoadingShareProjects ? (
+                      <div className="flex min-h-40 items-center justify-center text-sm text-slate-400">
+                        <LoaderCircle
+                          size={18}
+                          className="mr-2 animate-spin text-blue-300"
+                        />
+                        Loading your projects...
+                      </div>
+                    ) : shareProjectsError ? (
+                      <div
+                        role="alert"
+                        className="rounded-2xl border border-rose-300/15 bg-rose-400/[0.06] p-5 text-sm text-rose-200"
+                      >
+                        {shareProjectsError}
+                      </div>
+                    ) : shareProjects.length > 0 ? (
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {shareProjects.map((project) => (
+                          <button
+                            key={project.id}
+                            type="button"
+                            onClick={() => selectShareProject(project)}
+                            className="group flex min-h-32 items-center gap-4 rounded-2xl border border-white/[0.08] bg-[#0B1424]/90 p-4 text-left transition hover:border-blue-400/30 hover:bg-blue-500/[0.06]"
+                          >
+                            {project.logo_image ? (
+                              <img
+                                src={project.logo_image}
+                                alt=""
+                                className="size-12 shrink-0 rounded-xl border border-white/10 bg-[#080D18] object-cover"
+                              />
+                            ) : (
+                              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/15 bg-blue-500/[0.08] text-blue-300">
+                                <Link2 size={19} />
+                              </div>
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-white">
+                                {project.title}
+                              </span>
+                              <span className="mt-1 block truncate text-xs text-slate-400">
+                                {project.school_name}
+                              </span>
+                              <span className="mt-1 block truncate text-[10px] text-slate-500">
+                                {project.academic_year}
+                              </span>
+                            </span>
+                            <ArrowRight
+                              size={16}
+                              className="shrink-0 text-blue-300 transition group-hover:translate-x-1"
                             />
-                          ) : (
-                            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/15 bg-blue-500/[0.08] text-blue-300">
-                              <Link2 size={19} />
-                            </div>
-                          )}
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-white">
-                              {project.title}
-                            </span>
-                            <span className="mt-1 block truncate text-xs text-slate-400">
-                              {project.school_name}
-                            </span>
-                            <span className="mt-1 block truncate text-[10px] text-slate-500">
-                              {project.academic_year}
-                            </span>
-                          </span>
-                          <ArrowRight
-                            size={16}
-                            className="shrink-0 text-blue-300 transition group-hover:translate-x-1"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="mt-8 rounded-2xl border border-white/[0.07] bg-[#0B1424] px-5 py-12 text-center">
-                      <p className="text-sm font-semibold text-white">
-                        No projects to share yet
-                      </p>
-                      <p className="mt-2 text-xs leading-5 text-slate-400">
-                        Projects you own will appear here.
-                      </p>
-                    </div>
-                  )}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-white/[0.07] bg-[#0B1424] px-5 py-12 text-center">
+                        <p className="text-sm font-semibold text-white">
+                          No projects to share yet
+                        </p>
+                        <p className="mt-2 text-xs leading-5 text-slate-400">
+                          Projects you own will appear here.
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </>
               )}
             </section>
