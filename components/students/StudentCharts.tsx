@@ -178,37 +178,54 @@ export default function StudentCharts({
           </p>
         </div>
 
-        <div className="flex h-44 items-end gap-3">
-          {monthly.map((month) => {
-            const height =
-              month.amount > 0
-                ? Math.max((month.amount / maxAmount) * 100, 5)
-                : 3;
+        <div className="flex h-44 gap-2">
+          <div className="flex h-36 shrink-0 flex-col justify-between text-[9px] text-slate-500">
+            {[100, 75, 50, 25, 0].map((percentage) => (
+              <span key={percentage}>{percentage}%</span>
+            ))}
+          </div>
 
-            return (
-              <div
-                key={month.key}
-                className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
-              >
-                <div className="flex h-36 w-full items-end justify-center">
-                  <div
-                    title={formatMoney(month.amount)}
-                    className="w-full max-w-10 rounded-t-xl transition-all duration-500"
-                    style={{
-                      height: `${height}%`,
-                      background:
-                        "linear-gradient(to top, #2563eb, #38bdf8)",
-                      opacity: month.amount > 0 ? 1 : 0.25,
-                    }}
-                  />
+          <div className="relative flex min-w-0 flex-1 items-end gap-3">
+            <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+              {[100, 75, 50, 25, 0].map((percentage) => (
+                <div
+                  key={percentage}
+                  className="border-t border-white/[0.05]"
+                />
+              ))}
+            </div>
+
+            {monthly.map((month) => {
+              const height =
+                month.amount > 0
+                  ? (month.amount / maxAmount) * 100
+                  : 0;
+
+              return (
+                <div
+                  key={month.key}
+                  className="relative z-10 flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                >
+                  <div className="flex h-36 w-full items-end justify-center">
+                    <div
+                      title={formatMoney(month.amount)}
+                      className="w-full max-w-10 rounded-t-xl transition-all duration-500"
+                      style={{
+                        height: `${height}%`,
+                        background:
+                          "linear-gradient(to top, #2563eb, #38bdf8)",
+                        opacity: month.amount > 0 ? 1 : 0.25,
+                      }}
+                    />
+                  </div>
+
+                  <span className="text-[10px] font-medium text-slate-500">
+                    {month.label}
+                  </span>
                 </div>
-
-                <span className="text-[10px] font-medium text-slate-500">
-                  {month.label}
-                </span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </ChartCard>
 

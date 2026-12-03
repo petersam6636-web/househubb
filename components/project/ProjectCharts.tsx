@@ -184,30 +184,34 @@ export default function ProjectCharts({ project }: Props) {
   };
 
   const jobLevels = chartJobLevels;
+  const jobsByLevelCounts = jobLevels.map((level) => {
+    const daily = dailyJobs.filter(
+      (job) => getChartJobLevel(job.level) === level
+    ).length;
+    const partTime = partTimeJobs.filter(
+      (job) => getChartJobLevel(job.level) === level
+    ).length;
+    const total = daily + partTime;
+
+    return {
+      daily: total > 0 ? (daily / total) * 100 : 0,
+      partTime: total > 0 ? (partTime / total) * 100 : 0,
+    };
+  });
 
   const jobsByLevelData = {
     labels: jobLevels,
     datasets: [
       {
         label: "Daily jobs",
-        data: jobLevels.map(
-          (level) =>
-            dailyJobs.filter(
-              (job) => getChartJobLevel(job.level) === level
-            ).length
-        ),
+        data: jobsByLevelCounts.map((counts) => counts.daily),
         backgroundColor: "#3B82F6",
         borderRadius: 8,
         barThickness: 20,
       },
       {
         label: "Part-time jobs",
-        data: jobLevels.map(
-          (level) =>
-            partTimeJobs.filter(
-              (job) => getChartJobLevel(job.level) === level
-            ).length
-        ),
+        data: jobsByLevelCounts.map((counts) => counts.partTime),
         backgroundColor: "#06B6D4",
         borderRadius: 8,
         barThickness: 20,
@@ -235,7 +239,8 @@ export default function ProjectCharts({ project }: Props) {
     datasets: [
       {
         label: "Transactions",
-        data: monthlyLabels.map((_, index) => {
+        data: (() => {
+          const monthlyCounts = monthlyLabels.map((_, index) => {
           const date = new Date(
             now.getFullYear(),
             now.getMonth() - 5 + index,
@@ -251,7 +256,13 @@ export default function ProjectCharts({ project }: Props) {
               createdAt.getMonth() === date.getMonth()
             );
           }).length;
-        }),
+          });
+          const maxCount = Math.max(...monthlyCounts, 0);
+
+          return monthlyCounts.map((count) =>
+            maxCount > 0 ? (count / maxCount) * 100 : 0
+          );
+        })(),
         borderColor: "#60A5FA",
         backgroundColor: "rgba(59,130,246,0.12)",
         fill: true,
@@ -288,9 +299,12 @@ export default function ProjectCharts({ project }: Props) {
       },
       y: {
         beginAtZero: true,
+        min: 0,
+        max: 100,
         ticks: {
           color: chartTextColor,
-          precision: 0,
+          stepSize: 25,
+          callback: (value: string | number) => `${value}%`,
           font: { size: 10 },
         },
         grid: {
