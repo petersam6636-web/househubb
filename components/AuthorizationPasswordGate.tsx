@@ -27,6 +27,7 @@ export default function AuthorizationPasswordGate({
   const [userId, setUserId] = useState<string | null>(null);
   const [state, setState] = useState<GateState>("signed-out");
   const userIdRef = useRef<string | null>(null);
+  const [authCheckRun, setAuthCheckRun] = useState(0);
   const [retry, setRetry] = useState(0);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -60,19 +61,49 @@ export default function AuthorizationPasswordGate({
     let mounted = true;
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       const nextUserId = session?.user.id ?? null;
-      if (userIdRef.current === nextUserId) return;
+
+      if (event === "INITIAL_SESSION") {
+        if (userIdRef.current !== null) return;
+        userIdRef.current = nextUserId;
+        setUserId(nextUserId);
+        setState(nextUserId ? "ready" : "signed-out");
+        onReadinessChange(Boolean(nextUserId));
+        return;
+      }
+
+      if (event === "SIGNED_OUT") {
+        userIdRef.current = null;
+        setUserId(null);
+        setState("signed-out");
+        setPassword("");
+        setConfirmation("");
+        setIsPasswordVisible(false);
+        setIsConfirmationVisible(false);
+        setFormError(null);
+        onReadinessChange(false);
+        return;
+      }
+
+      if (
+        (event !== "SIGNED_IN" && event !== "SIGNED_UP") ||
+        !nextUserId
+      ) {
+        return;
+      }
+
       userIdRef.current = nextUserId;
       setUserId(nextUserId);
-      setState(nextUserId ? "checking" : "signed-out");
+      setState("checking");
       setPassword("");
       setConfirmation("");
       setIsPasswordVisible(false);
       setIsConfirmationVisible(false);
       setFormError(null);
       onReadinessChange(false);
+      setAuthCheckRun((current) => current + 1);
     });
 
     return () => {
@@ -88,6 +119,12 @@ export default function AuthorizationPasswordGate({
       if (!userId) {
         setState("signed-out");
         onReadinessChange(false);
+        return;
+      }
+
+      if (authCheckRun === 0) {
+        setState("ready");
+        onReadinessChange(true);
         return;
       }
 
@@ -126,7 +163,7 @@ export default function AuthorizationPasswordGate({
     return () => {
       cancelled = true;
     };
-  }, [onReadinessChange, retry, userId]);
+  }, [authCheckRun, onReadinessChange, retry, userId]);
 
   async function handleSavePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
