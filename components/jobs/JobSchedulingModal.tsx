@@ -18,7 +18,10 @@ import {
   fetchProjectForUser,
   getErrorMessage,
 } from "@/lib/projectService";
-import { scheduleProjectJobs } from "@/lib/jobScheduling";
+import {
+  isScheduleDateDue,
+  scheduleProjectJobs,
+} from "@/lib/jobScheduling";
 import useApp from "@/lib/useApp";
 import type { ProjectWithRelations } from "@/types";
 
@@ -58,7 +61,6 @@ function formatDate(value: string) {
 
   return date.toLocaleString(undefined, {
     dateStyle: "medium",
-    timeStyle: "short",
   });
 }
 
@@ -162,14 +164,29 @@ export default function JobSchedulingModal({
     nextEligibleAt !== undefined &&
     (nextEligibleTime === null ||
       !Number.isFinite(nextEligibleTime));
+  const nextScheduleDateIsDue =
+    nextEligibleAt !== null &&
+    nextEligibleAt !== undefined &&
+    isScheduleDateDue(nextEligibleAt, new Date(now));
+  const canScheduleNewCycle =
+    Boolean(nextEligibleAt) && nextScheduleDateIsDue;
+  const studentsToScheduleCount = canScheduleNewCycle
+    ? project.students.length
+    : unassignedStudentCount;
   const millisecondsLeft =
-    nextEligibleTime === null || nextEligibleTime === undefined
-      ? 0
-      : Math.max(nextEligibleTime - now, 0);
+    nextEligibleAt &&
+    !nextScheduleDateIsDue &&
+    nextEligibleTime !== null &&
+    Number.isFinite(nextEligibleTime)
+      ? Math.max(
+          new Date(nextEligibleTime).setHours(0, 0, 0, 0) - now,
+          0
+        )
+      : 0;
   const canSchedule =
     selectedJobs.length > 0 &&
     project.students.length > 0 &&
-    unassignedStudentCount > 0 &&
+    (unassignedStudentCount > 0 || canScheduleNewCycle) &&
     !missingCooldownColumn &&
     !hasInvalidScheduleDate &&
     millisecondsLeft === 0;
@@ -418,9 +435,9 @@ export default function JobSchedulingModal({
                   students in {project.title}.
                 </p>
                 <p className="mt-2 text-xs leading-5 text-slate-400">
-                  Each student without an existing {selectedTypeName}
-                  {" "}assignment will receive one job. Existing
-                  assignments will not be changed.
+                  {canScheduleNewCycle
+                    ? `This new schedule will assign a fresh ${selectedTypeName} job to every student. Previous assignments will remain in the history.`
+                    : `Each student without an existing ${selectedTypeName} assignment will receive one job. Existing assignments will not be changed.`}
                 </p>
               </div>
 
@@ -438,7 +455,7 @@ export default function JobSchedulingModal({
                     Students to assign
                   </p>
                   <p className="mt-1 text-xl font-bold text-white">
-                    {unassignedStudentCount}
+                    {studentsToScheduleCount}
                   </p>
                 </div>
               </div>
@@ -466,7 +483,7 @@ export default function JobSchedulingModal({
                       ? "Schedule date needs attention"
                       : millisecondsLeft > 0
                           ? `Available again in ${formatTimeLeft(millisecondsLeft)}`
-                          : allStudentsAssigned
+                          : allStudentsAssigned && !canScheduleNewCycle
                             ? "All students have an assignment"
                         : "Available now"}
                   </p>
@@ -481,7 +498,7 @@ export default function JobSchedulingModal({
                         selectedJobType === "daily" ? "31-day" : "3-day"
                       } cooldown.`
                     : nextEligibleAt
-                      ? `${allStudentsAssigned ? "All students are assigned. " : ""}Next schedule: ${formatDate(nextEligibleAt)}`
+                      ? `${allStudentsAssigned && !canScheduleNewCycle ? "All students are assigned. " : ""}${canScheduleNewCycle ? "Eligible since: " : "Next schedule: "}${formatDate(nextEligibleAt)}`
                       : allStudentsAssigned
                         ? "No next schedule date is saved yet."
                     : "No cooldown is set yet; this first schedule is available now."}
@@ -603,11 +620,7 @@ export default function JobSchedulingModal({
                     Next schedule
                   </p>
                   <p className="mt-1 text-xs font-medium text-slate-200">
-                    {formatTimeLeft(
-                      parseScheduleDate(
-                        scheduleResult.nextEligibleAt
-                      ).getTime() - now
-                    )}
+                      {formatTimeLeft(millisecondsLeft)}
                   </p>
                   <p className="mt-1 text-[10px] text-slate-500">
                     {formatDate(scheduleResult.nextEligibleAt)}

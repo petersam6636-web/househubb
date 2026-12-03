@@ -68,6 +68,26 @@ function getScheduleDateTime(value: string) {
   return date.getTime();
 }
 
+export function isScheduleDateDue(
+  value: string,
+  today = new Date()
+) {
+  const scheduledTime = getScheduleDateTime(value);
+  if (!Number.isFinite(scheduledTime)) return false;
+
+  const scheduledDate = new Date(scheduledTime);
+  const scheduledDateKey =
+    scheduledDate.getFullYear() * 10_000 +
+    (scheduledDate.getMonth() + 1) * 100 +
+    scheduledDate.getDate();
+  const todayDateKey =
+    today.getFullYear() * 10_000 +
+    (today.getMonth() + 1) * 100 +
+    today.getDate();
+
+  return scheduledDateKey <= todayDateKey;
+}
+
 async function runScheduleProjectJobs(
   projectId: string,
   jobType: ScheduledJobType,
@@ -105,10 +125,15 @@ async function runScheduleProjectJobs(
     );
   }
 
+  const nextScheduleDateIsDue =
+    storedNextEligibleAt !== null &&
+    storedNextEligibleAt !== undefined &&
+    isScheduleDateDue(storedNextEligibleAt);
+
   if (
     enforceCooldown &&
     nextEligibleTime !== null &&
-    Date.now() < nextEligibleTime
+    !nextScheduleDateIsDue
   ) {
     return {
       assigned_count: 0,
@@ -183,6 +208,12 @@ async function runScheduleProjectJobs(
   const assignedStudentIds = new Set(
     existingAssignments.map((assignment) => assignment.student_id)
   );
+  const studentsToAssign =
+    enforceCooldown && nextScheduleDateIsDue
+      ? students
+      : students.filter(
+          (student) => !assignedStudentIds.has(student.id)
+        );
   const jobIds = new Set(jobs.map((job) => job.id));
   const assignmentCounts = new Map(
     jobs.map((job) => [job.id, 0])
@@ -206,47 +237,45 @@ async function runScheduleProjectJobs(
     "id" | "created_at"
   >[] = [];
 
-  students
-    .filter((student) => !assignedStudentIds.has(student.id))
-    .forEach((student) => {
-      const offset = hashValue(student.id) % jobs.length;
-      let selectedJob = jobs[offset];
+  studentsToAssign.forEach((student) => {
+    const offset = hashValue(student.id) % jobs.length;
+    let selectedJob = jobs[offset];
 
-      for (let index = 1; index < jobs.length; index += 1) {
-        const candidate = jobs[(offset + index) % jobs.length];
-        if (
-          (assignmentCounts.get(candidate.id) ?? 0) <
-          (assignmentCounts.get(selectedJob.id) ?? 0)
-        ) {
-          selectedJob = candidate;
-        }
+    for (let index = 1; index < jobs.length; index += 1) {
+      const candidate = jobs[(offset + index) % jobs.length];
+      if (
+        (assignmentCounts.get(candidate.id) ?? 0) <
+        (assignmentCounts.get(selectedJob.id) ?? 0)
+      ) {
+        selectedJob = candidate;
       }
+    }
 
-      if (jobType === "daily") {
-        pendingDailyAssignments.push({
-          student_id: student.id,
-          psemester_job_id: selectedJob.id,
-          level: selectedJob.level,
-          semester: selectedJob.semester,
-          academic_year: project.academic_year,
-          job_type: "daily",
-        });
-      } else {
-        pendingPartTimeAssignments.push({
-          student_id: student.id,
-          part_time_job_id: selectedJob.id,
-          level: selectedJob.level,
-          semester: selectedJob.semester,
-          academic_year: project.academic_year,
-          job_type: "part_time",
-        });
-      }
+    if (jobType === "daily") {
+      pendingDailyAssignments.push({
+        student_id: student.id,
+        psemester_job_id: selectedJob.id,
+        level: selectedJob.level,
+        semester: selectedJob.semester,
+        academic_year: project.academic_year,
+        job_type: "daily",
+      });
+    } else {
+      pendingPartTimeAssignments.push({
+        student_id: student.id,
+        part_time_job_id: selectedJob.id,
+        level: selectedJob.level,
+        semester: selectedJob.semester,
+        academic_year: project.academic_year,
+        job_type: "part_time",
+      });
+    }
 
-      assignmentCounts.set(
-        selectedJob.id,
-        (assignmentCounts.get(selectedJob.id) ?? 0) + 1
-      );
-    });
+    assignmentCounts.set(
+      selectedJob.id,
+      (assignmentCounts.get(selectedJob.id) ?? 0) + 1
+    );
+  });
 
   const assignedCount =
     pendingDailyAssignments.length +
