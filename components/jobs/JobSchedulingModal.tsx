@@ -83,6 +83,27 @@ function formatTimeLeft(milliseconds: number) {
     .join(" ");
 }
 
+function getScheduleErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.trim()
+  ) {
+    return error.message;
+  }
+
+  return getErrorMessage(
+    error,
+    "Unable to schedule jobs for this project."
+  );
+}
+
 export default function JobSchedulingModal({
   project,
   onClose,
@@ -310,12 +331,7 @@ export default function JobSchedulingModal({
       setStage("done");
     } catch (scheduleError) {
       console.error("Unable to schedule project jobs.", scheduleError);
-      setError(
-        getErrorMessage(
-          scheduleError,
-          "Unable to schedule jobs for this project."
-        )
-      );
+      setError(getScheduleErrorMessage(scheduleError));
       setProgress(0);
       setStage("confirm");
     } finally {
