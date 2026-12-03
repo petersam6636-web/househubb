@@ -209,16 +209,21 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="flex flex-col items-center justify-between gap-4 py-6 text-center sm:flex-row sm:text-left">
-          <p className="text-xs text-slate-600">
-            © {copyrightYear} HouseHub. All rights reserved.
-          </p>
+      </div>
 
-          <p className="flex items-center gap-2 text-xs text-slate-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-blue-400/70" />
-            Made for better everyday living
-          </p>
+      {/* Bottom bar */}
+      <div className="border-t border-white/[0.06]">
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center justify-between gap-4 py-6 text-center sm:flex-row sm:text-left">
+            <p className="text-xs text-slate-600">
+              © {copyrightYear} HouseHub. All rights reserved.
+            </p>
+
+            <p className="flex items-center gap-2 text-xs text-slate-600">
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-400/70" />
+              Made for better everyday living
+            </p>
+          </div>
         </div>
       </div>
     </footer>
