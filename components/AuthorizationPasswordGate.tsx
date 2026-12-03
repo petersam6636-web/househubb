@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, KeyRound, LoaderCircle, ShieldCheck } from "lucide-react";
 import PasswordStrengthFeedback from "@/components/PasswordStrengthFeedback";
 import PasswordVisibilityToggle from "@/components/PasswordVisibilityToggle";
@@ -54,6 +54,7 @@ export default function AuthorizationPasswordGate({
   onReadinessChange,
 }: AuthorizationPasswordGateProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [state, setState] = useState<GateState>("signed-out");
   const userIdRef = useRef<string | null>(null);
@@ -65,7 +66,9 @@ export default function AuthorizationPasswordGate({
   const [isConfirmationVisible, setIsConfirmationVisible] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const isAuthenticationPage =
+    pathname === "/home/auth" ||
     pathname === "/home/register" ||
     pathname === "/home/resetpassword" ||
     pathname.startsWith("/home/forget");
@@ -279,6 +282,58 @@ export default function AuthorizationPasswordGate({
     }
   }
 
+  async function handleRetry() {
+    if (isRetrying) return;
+
+    setIsRetrying(true);
+    setFormError(null);
+    try {
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
+      const sessionExpired =
+        error?.name === "AuthSessionMissingError" ||
+        error?.status === 401;
+
+      if (sessionExpired || (!error && !user)) {
+        router.replace(
+          `/home/auth?next=${encodeURIComponent(pathname)}`
+        );
+        return;
+      }
+
+      if (error) throw error;
+      if (!user) {
+        router.replace(
+          `/home/auth?next=${encodeURIComponent(pathname)}`
+        );
+        return;
+      }
+
+      if (user.id !== userId) {
+        if (userId) clearPasswordCheck(userId);
+        userIdRef.current = user.id;
+        setUserId(user.id);
+        setState("checking");
+        onReadinessChange(false);
+        setAuthCheckRun((current) => current + 1);
+        return;
+      }
+
+      setRetry((current) => current + 1);
+    } catch (error) {
+      setFormError(
+        getErrorMessage(
+          error,
+          "Unable to confirm your sign-in. Please try again."
+        )
+      );
+    } finally {
+      setIsRetrying(false);
+    }
+  }
+
   if (!isOpen) return null;
 
   return (
@@ -290,7 +345,7 @@ export default function AuthorizationPasswordGate({
         className="w-full max-w-md rounded-[28px] border border-blue-300/[0.14] bg-gradient-to-b from-[#101d32] to-[#080d18] p-6 text-white shadow-[0_30px_120px_rgba(0,0,0,0.65)] sm:p-8"
       >
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-blue-300/20 bg-blue-500/10 text-blue-200">
-          {state === "checking" || isSaving ? (
+          {state === "checking" || isSaving || isRetrying ? (
             <LoaderCircle size={23} className="animate-spin" />
           ) : state === "error" ? (
             <AlertCircle size={23} className="text-rose-300" />
@@ -309,14 +364,14 @@ export default function AuthorizationPasswordGate({
           {state === "checking"
             ? "Checking your security"
             : state === "error"
-              ? "Security check unavailable"
+              ? "We couldn't verify your security settings"
               : "Create your link password"}
         </h1>
         <p className="mt-3 text-center text-sm leading-6 text-slate-400">
           {state === "setup"
             ? "Create a password used only to approve account links. It is separate from any password used to access or change data inside a project."
             : state === "error"
-              ? "We need to confirm your security settings before continuing."
+              ? "Your settings haven't been changed. We couldn't complete this security check, so we can't continue until it succeeds. Check your connection, then try again."
               : "Please wait while we check your account."}
         </p>
 
@@ -408,11 +463,20 @@ export default function AuthorizationPasswordGate({
             )}
             <button
               type="button"
-              onClick={() => setRetry((current) => current + 1)}
-              className="min-h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-white transition hover:bg-white/[0.08]"
+              onClick={() => void handleRetry()}
+              disabled={isRetrying}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60"
             >
-              Try again
+              {isRetrying ? (
+                <LoaderCircle size={17} className="animate-spin" />
+              ) : (
+                <ShieldCheck size={17} />
+              )}
+              {isRetrying ? "Checking your sign-in..." : "Try again"}
             </button>
+            <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+              This check protects your account links and can’t be skipped.
+            </p>
           </div>
         )}
       </section>
