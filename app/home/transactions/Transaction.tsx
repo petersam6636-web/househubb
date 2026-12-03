@@ -1182,8 +1182,9 @@ export default function StudentTransactionsPage() {
                 >
                   <div className="rounded-xl border border-blue-500/15 bg-blue-500/[0.06] p-3">
                     <p className="text-xs leading-5 text-slate-400">
-                      Enter the housemaster password to confirm you are
-                      present before continuing with this transaction.
+                      Enter the project password you set for this project.
+                      This is different from your link authorization password
+                      and is required to approve this transaction.
                     </p>
                   </div>
 
@@ -1205,7 +1206,7 @@ export default function StudentTransactionsPage() {
                             void verifyHousemasterPassword();
                           }
                         }}
-                        placeholder="Enter the housemaster password"
+                        placeholder="Enter this project's password"
                         className="w-full rounded-xl border border-white/[0.08] bg-[#080E19] px-4 py-3 pr-12 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-500/50"
                       />
                       <PasswordVisibilityToggle

@@ -558,6 +558,10 @@ function WholeMessageContent() {
                       ? `This will remove ${transactions.length} deposit and withdrawal records from ${project.title}. Other transaction types will remain unchanged.`
                       : `This will remove this transaction record for ${deleteConfirmation.transaction.studentName}.`}
                   </p>
+                  <p className="mt-2 text-xs leading-5 text-blue-200/70">
+                    Enter the project password you set for this project. It is
+                    different from your link authorization password.
+                  </p>
                 </div>
               </div>
               <button
@@ -598,7 +602,7 @@ function WholeMessageContent() {
                   if (event.key === "Enter") void deleteTransactions();
                 }}
                 disabled={isDeleting}
-                placeholder="Enter the housemaster password"
+                placeholder="Enter this project's password"
                 className="h-11 w-full rounded-xl border border-white/[0.08] bg-[#080E19] pl-10 pr-12 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-500/50 disabled:opacity-60"
               />
               <PasswordVisibilityToggle

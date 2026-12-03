@@ -680,6 +680,10 @@ function TransactionMessagesContent() {
                       ? `This will remove all ${transactions.length} transaction records for ${student.full_name}. The student's balance will remain unchanged.`
                       : `This will remove this transaction record for ${student.full_name}. The student's balance will remain unchanged.`}
                   </p>
+                  <p className="mt-2 text-xs leading-5 text-blue-200/70">
+                    Enter the project password you set for this project. It is
+                    different from your link authorization password.
+                  </p>
                 </div>
               </div>
               <button
@@ -721,7 +725,7 @@ function TransactionMessagesContent() {
                   if (event.key === "Enter") void confirmDelete();
                 }}
                 disabled={isConfirmingDelete}
-                placeholder="Enter the housemaster password"
+                placeholder="Enter this project's password"
                 className="h-11 w-full rounded-xl border border-white/[0.08] bg-[#080E19] pl-10 pr-12 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-500/50 disabled:opacity-60"
               />
               <PasswordVisibilityToggle
