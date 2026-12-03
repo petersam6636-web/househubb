@@ -208,25 +208,28 @@ async function runScheduleProjectJobs(
   const assignedStudentIds = new Set(
     existingAssignments.map((assignment) => assignment.student_id)
   );
-  const studentsToAssign =
-    enforceCooldown && nextScheduleDateIsDue
-      ? students
-      : students.filter(
-          (student) => !assignedStudentIds.has(student.id)
-        );
+  const isNewScheduleCycle =
+    enforceCooldown && nextScheduleDateIsDue;
+  const studentsToAssign = isNewScheduleCycle
+    ? students
+    : students.filter(
+        (student) => !assignedStudentIds.has(student.id)
+      );
   const jobIds = new Set(jobs.map((job) => job.id));
   const assignmentCounts = new Map(
     jobs.map((job) => [job.id, 0])
   );
 
-  existingAssignments.forEach((assignment) => {
-    if (assignment.job_id && jobIds.has(assignment.job_id)) {
-      assignmentCounts.set(
-        assignment.job_id,
-        (assignmentCounts.get(assignment.job_id) ?? 0) + 1
-      );
-    }
-  });
+  if (!enforceCooldown) {
+    existingAssignments.forEach((assignment) => {
+      if (assignment.job_id && jobIds.has(assignment.job_id)) {
+        assignmentCounts.set(
+          assignment.job_id,
+          (assignmentCounts.get(assignment.job_id) ?? 0) + 1
+        );
+      }
+    });
+  }
 
   const pendingDailyAssignments: Omit<
     StudentSemesterJob,
@@ -237,17 +240,31 @@ async function runScheduleProjectJobs(
     "id" | "created_at"
   >[] = [];
 
-  studentsToAssign.forEach((student) => {
-    const offset = hashValue(student.id) % jobs.length;
-    let selectedJob = jobs[offset];
+  const assignmentSlots =
+    studentsToAssign.length > 0
+      ? enforceCooldown
+        ? Math.max(studentsToAssign.length, jobs.length)
+        : studentsToAssign.length
+      : 0;
 
-    for (let index = 1; index < jobs.length; index += 1) {
-      const candidate = jobs[(offset + index) % jobs.length];
-      if (
-        (assignmentCounts.get(candidate.id) ?? 0) <
-        (assignmentCounts.get(selectedJob.id) ?? 0)
-      ) {
-        selectedJob = candidate;
+  for (let index = 0; index < assignmentSlots; index += 1) {
+    const student = studentsToAssign[index % studentsToAssign.length];
+    let selectedJob = jobs[0];
+
+    if (enforceCooldown && jobs.length > studentsToAssign.length) {
+      selectedJob = jobs[index];
+    } else {
+      const offset = hashValue(student.id) % jobs.length;
+      selectedJob = jobs[offset];
+
+      for (let jobIndex = 1; jobIndex < jobs.length; jobIndex += 1) {
+        const candidate = jobs[(offset + jobIndex) % jobs.length];
+        if (
+          (assignmentCounts.get(candidate.id) ?? 0) <
+          (assignmentCounts.get(selectedJob.id) ?? 0)
+        ) {
+          selectedJob = candidate;
+        }
       }
     }
 
@@ -275,7 +292,7 @@ async function runScheduleProjectJobs(
       selectedJob.id,
       (assignmentCounts.get(selectedJob.id) ?? 0) + 1
     );
-  });
+  }
 
   const assignedCount =
     pendingDailyAssignments.length +
