@@ -20,6 +20,35 @@ type AuthorizationPasswordGateProps = {
 
 type GateState = "signed-out" | "checking" | "setup" | "ready" | "error";
 
+function getPasswordCheckKey(userId: string) {
+  return `househub:authorization-password-checked:${userId}`;
+}
+
+function hasPasswordCheck(userId: string) {
+  try {
+    return sessionStorage.getItem(getPasswordCheckKey(userId)) === "true";
+  } catch (error) {
+    console.error("Unable to read the link-password session check.", error);
+    return false;
+  }
+}
+
+function rememberPasswordCheck(userId: string) {
+  try {
+    sessionStorage.setItem(getPasswordCheckKey(userId), "true");
+  } catch (error) {
+    console.error("Unable to remember the link-password session check.", error);
+  }
+}
+
+function clearPasswordCheck(userId: string) {
+  try {
+    sessionStorage.removeItem(getPasswordCheckKey(userId));
+  } catch (error) {
+    console.error("Unable to clear the link-password session check.", error);
+  }
+}
+
 export default function AuthorizationPasswordGate({
   onReadinessChange,
 }: AuthorizationPasswordGateProps) {
@@ -39,11 +68,8 @@ export default function AuthorizationPasswordGate({
     pathname === "/home/register" ||
     pathname === "/home/resetpassword" ||
     pathname.startsWith("/home/forget");
-  const isSharedStudentResultsPage =
-    pathname === "/home/Find" || pathname === "/home/shared-student";
   const isOpen =
     !isAuthenticationPage &&
-    !isSharedStudentResultsPage &&
     state !== "signed-out" &&
     state !== "ready";
 
@@ -69,12 +95,25 @@ export default function AuthorizationPasswordGate({
         if (userIdRef.current !== null) return;
         userIdRef.current = nextUserId;
         setUserId(nextUserId);
-        setState(nextUserId ? "ready" : "signed-out");
-        onReadinessChange(Boolean(nextUserId));
+        if (!nextUserId) {
+          setState("signed-out");
+          onReadinessChange(false);
+          return;
+        }
+
+        const alreadyChecked = hasPasswordCheck(nextUserId);
+        setState(alreadyChecked ? "ready" : "checking");
+        onReadinessChange(alreadyChecked);
+        if (!alreadyChecked) {
+          setAuthCheckRun((current) => current + 1);
+        }
         return;
       }
 
       if (event === "SIGNED_OUT") {
+        if (userIdRef.current) {
+          clearPasswordCheck(userIdRef.current);
+        }
         userIdRef.current = null;
         setUserId(null);
         setState("signed-out");
@@ -94,6 +133,7 @@ export default function AuthorizationPasswordGate({
         return;
       }
 
+      clearPasswordCheck(nextUserId);
       userIdRef.current = nextUserId;
       setUserId(nextUserId);
       setState("checking");
@@ -141,6 +181,7 @@ export default function AuthorizationPasswordGate({
       if (cancelled) return;
 
       if (error) {
+        clearPasswordCheck(userId);
         setFormError(
           getErrorMessage(error, "Unable to check your authorization settings.")
         );
@@ -150,6 +191,11 @@ export default function AuthorizationPasswordGate({
 
       setState(data ? "ready" : "setup");
       onReadinessChange(Boolean(data));
+      if (data) {
+        rememberPasswordCheck(userId);
+      } else {
+        clearPasswordCheck(userId);
+      }
     }
 
     void checkPassword().catch((error: unknown) => {
@@ -157,6 +203,9 @@ export default function AuthorizationPasswordGate({
       setFormError(
         getErrorMessage(error, "Unable to check your authorization settings.")
       );
+      if (userId) {
+        clearPasswordCheck(userId);
+      }
       setState("error");
     });
 
@@ -199,6 +248,7 @@ export default function AuthorizationPasswordGate({
 
           if (lookupError) throw lookupError;
           if (data) {
+            rememberPasswordCheck(userId);
             setState("ready");
             onReadinessChange(true);
             return;
@@ -207,6 +257,7 @@ export default function AuthorizationPasswordGate({
         throw error;
       }
 
+      rememberPasswordCheck(userId);
       setState("ready");
       onReadinessChange(true);
     } catch (error) {
