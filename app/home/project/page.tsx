@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Loading from "@/components/Loading";
-import { getAdminPath } from "@/lib/adminAccess";
 import { getSafeAuthReturnPath } from "@/lib/authRedirect";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import Project from "./ProjectPages";
@@ -36,11 +35,6 @@ async function ProjectPageContent({ searchParams }: ProjectPageProps) {
   }
 
   if (user) {
-    const adminPath = getAdminPath(user.id);
-    if (adminPath) {
-      redirect(adminPath);
-    }
-
     if (returnTo) {
       redirect(returnTo);
     }

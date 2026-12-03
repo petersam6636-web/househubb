@@ -8,8 +8,7 @@ const findStudentPathPattern =
 export function getSafeAuthReturnPath(value: string | null) {
   if (
     value &&
-    (value === "/home/messages" ||
-      linkPathPattern.test(value) ||
+    (linkPathPattern.test(value) ||
       qrPathPattern.test(value) ||
       findStudentPathPattern.test(value))
   ) {

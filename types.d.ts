@@ -1,6 +1,4 @@
 
-import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
-
 export type StudentMessageRole =
   | "house_master"
   | "student";
@@ -166,42 +164,13 @@ export type Transaction = {
 
 
 
-export interface MessageRead {
-  message_id: Message["id"];
-  user_id: SupabaseAuthUser["id"];
-  is_read: boolean;
-  message?: Message;
-  user?: AuthUserReference;
-}
-
-
 export interface Message {
   id: string;
-  sender_id: SupabaseAuthUser["id"];
-  context: string | null;
-  files: string | null;
-  documents: string | null;
+  sender_id: string;
+  context: string;
   created_at: string;
-}
-
-export type MessageWithReadState = Message & {
   is_read: boolean;
-};
-
-export interface MessageAttachment {
-  name: string;
-  path: string;
-  type: string;
-  size: number;
-  url?: string;
 }
-
-
-export type AuthUserReference = Pick<SupabaseAuthUser, "id" | "email">;
-
-export type MessageWithSender = Message & {
-  sender: AuthUserReference | null;
-};
 
 export interface Admin {
   id: string;
