@@ -408,7 +408,7 @@ export default function SettingsPage() {
               }`}
             >
               {selectedShareProject ? (
-                <div className="share-results-scroll relative max-h-full w-full max-w-sm overflow-y-auto rounded-[24px] border border-blue-400/15 bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-4 shadow-[0_20px_80px_rgba(0,0,0,0.4)] sm:p-5">
+                <div className="share-results-scroll relative max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-[24px] border border-blue-400/15 bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-3 shadow-[0_20px_80px_rgba(0,0,0,0.4)] sm:p-4">
                   <button
                     type="button"
                     onClick={closeShareResults}
@@ -418,26 +418,26 @@ export default function SettingsPage() {
                     <X size={17} />
                   </button>
                   <div className="flex flex-col items-center text-center">
-                    <div className="mb-4 flex size-11 items-center justify-center rounded-2xl border border-blue-400/20 bg-blue-500/10 text-blue-300">
-                      <Link2 size={20} />
+                    <div className="mb-2 flex size-9 items-center justify-center rounded-xl border border-blue-400/20 bg-blue-500/10 text-blue-300">
+                      <Link2 size={17} />
                     </div>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-blue-300">
                       HouseHub sharing
                     </p>
                     <h1
                       id="share-results-title"
-                      className="mt-2 text-lg font-semibold tracking-tight text-white"
+                      className="mt-1 text-base font-semibold tracking-tight text-white"
                     >
                       {selectedShareProject.title}
                     </h1>
-                    <p className="mt-1 max-w-[260px] text-xs leading-5 text-slate-400">
+                    <p className="mt-1 max-w-[260px] text-[11px] leading-4 text-slate-400">
                       Students can scan this code to open Find and look up
                       their own results.
                     </p>
-                    <div className="mt-4 rounded-[20px] bg-white p-2.5 shadow-[0_0_35px_rgba(59,130,246,0.12)]">
+                    <div className="mt-3 rounded-[18px] bg-white p-2 shadow-[0_0_35px_rgba(59,130,246,0.12)]">
                       <QRCodeSVG
                         value={shareResultsUrl}
-                        size={156}
+                        size={132}
                         level="H"
                         bgColor="#ffffff"
                         fgColor="#07111f"
@@ -448,7 +448,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => void copyShareResultsUrl()}
-                      className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500"
+                      className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500"
                     >
                       {shareLinkCopied ? (
                         <Check size={15} />
@@ -459,7 +459,7 @@ export default function SettingsPage() {
                     </button>
                     <label
                       htmlFor="share-student-results-link"
-                      className="mt-4 block w-full text-left text-[10px] font-semibold uppercase tracking-wide text-slate-400"
+                      className="mt-3 block w-full text-left text-[9px] font-semibold uppercase tracking-wide text-slate-400"
                     >
                       Student link
                     </label>
@@ -468,7 +468,7 @@ export default function SettingsPage() {
                       readOnly
                       value={shareResultsUrl}
                       onFocus={(event) => event.currentTarget.select()}
-                      className="mt-1.5 h-10 w-full rounded-xl border border-white/[0.08] bg-[#080F1B] px-3 text-xs text-slate-200 outline-none"
+                      className="mt-1 h-9 w-full rounded-xl border border-white/[0.08] bg-[#080F1B] px-3 text-[11px] text-slate-200 outline-none"
                     />
                     {shareLinkError && (
                       <p role="alert" className="mt-2 text-left text-xs text-rose-300">
@@ -483,7 +483,7 @@ export default function SettingsPage() {
                         setShareLinkCopied(false);
                         setShareLinkError(null);
                       }}
-                      className="mt-4 inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-white"
+                      className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-[11px] font-medium text-slate-400 transition hover:text-white"
                     >
                       <ArrowLeft size={14} />
                       Choose another project
