@@ -21,6 +21,95 @@ type StudentJobAssignmentsPanelProps = {
   partTimeJobs: PartTimeJob[];
 };
 
+type CurrentJobAssignment = {
+  id: string;
+  name: string;
+  type: "Daily" | "Part-time";
+  assignedAt: string;
+  schedule: string;
+  accent: string;
+};
+
+function getLatestAssignment<T extends { created_at: string }>(
+  assignments: T[]
+) {
+  return assignments.reduce<T | null>((latest, assignment) => {
+    if (!latest) return assignment;
+
+    const assignmentTime = new Date(assignment.created_at).getTime();
+    const latestTime = new Date(latest.created_at).getTime();
+
+    return (
+      Number.isFinite(assignmentTime) &&
+      (!Number.isFinite(latestTime) || assignmentTime >= latestTime)
+    )
+      ? assignment
+      : latest;
+  }, null);
+}
+
+function getCurrentAssignments(
+  student: StudentDetailsWithRelations,
+  dailyJobsById: Map<string, DailyJob>,
+  partTimeJobsById: Map<string, PartTimeJob>
+): CurrentJobAssignment[] {
+  const dailyAssignment = getLatestAssignment(
+    (student.semester_jobs ?? []).filter(
+      (assignment) => assignment.job_type === "daily"
+    )
+  );
+  const partTimeAssignment = getLatestAssignment(
+    (student.part_time_jobs ?? []).filter(
+      (assignment) => assignment.job_type === "part_time"
+    )
+  );
+
+  const assignments: CurrentJobAssignment[] = [];
+
+  if (dailyAssignment) {
+    const job = dailyJobsById.get(
+      dailyAssignment.psemester_job_id ?? ""
+    );
+
+    assignments.push({
+      id: `daily-${dailyAssignment.id}`,
+      name: job?.job_name ?? "Daily job",
+      type: "Daily",
+      assignedAt: dailyAssignment.created_at,
+      schedule: formatTime(
+        job?.start_time ?? null,
+        job?.end_time ?? null
+      ),
+      accent:
+        "border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-300",
+    });
+  }
+
+  if (partTimeAssignment) {
+    const job = partTimeJobsById.get(
+      partTimeAssignment.part_time_job_id ?? ""
+    );
+    const time = formatTime(
+      job?.start_time ?? null,
+      job?.end_time ?? null
+    );
+
+    assignments.push({
+      id: `part-time-${partTimeAssignment.id}`,
+      name: job?.job_name ?? "Part-time job",
+      type: "Part-time",
+      assignedAt: partTimeAssignment.created_at,
+      schedule: job?.job_day
+        ? `${job.job_day} · ${time}`
+        : time,
+      accent:
+        "border-cyan-400/[0.12] bg-cyan-500/[0.08] text-cyan-300",
+    });
+  }
+
+  return assignments;
+}
+
 function formatDate(value: string) {
   const date = new Date(value);
 
@@ -101,52 +190,10 @@ export default function StudentJobAssignmentsPanel({
           </thead>
           <tbody>
             {students.flatMap((student) => {
-              const assignments = [
-                ...(student.semester_jobs ?? [])
-                  .filter((assignment) => assignment.job_type === "daily")
-                  .map((assignment) => {
-                    const job = dailyJobsById.get(
-                      assignment.psemester_job_id ?? ""
-                    );
-
-                    return {
-                      id: `daily-${assignment.id}`,
-                      name: job?.job_name ?? "Daily job",
-                      type: "Daily" as const,
-                      assignedAt: assignment.created_at,
-                      schedule: formatTime(
-                        job?.start_time ?? null,
-                        job?.end_time ?? null
-                      ),
-                    };
-                  }),
-                ...(student.part_time_jobs ?? [])
-                  .filter(
-                    (assignment) => assignment.job_type === "part_time"
-                  )
-                  .map((assignment) => {
-                    const job = partTimeJobsById.get(
-                      assignment.part_time_job_id ?? ""
-                    );
-                    const time = formatTime(
-                      job?.start_time ?? null,
-                      job?.end_time ?? null
-                    );
-
-                    return {
-                      id: `part-time-${assignment.id}`,
-                      name: job?.job_name ?? "Part-time job",
-                      type: "Part-time" as const,
-                      assignedAt: assignment.created_at,
-                      schedule: job?.job_day
-                        ? `${job.job_day} · ${time}`
-                        : time,
-                    };
-                  }),
-              ].sort(
-                (first, second) =>
-                  new Date(second.assignedAt).getTime() -
-                  new Date(first.assignedAt).getTime()
+              const assignments = getCurrentAssignments(
+                student,
+                dailyJobsById,
+                partTimeJobsById
               );
 
               const renderStudentCell = () => (
@@ -250,32 +297,11 @@ export default function StudentJobAssignmentsPanel({
 
       <div className="grid grid-cols-1 gap-3 md:hidden">
         {students.map((student) => {
-          const assignments = [
-            ...(student.semester_jobs ?? [])
-              .filter((assignment) => assignment.job_type === "daily")
-              .map((assignment) => ({
-                id: assignment.id,
-                name:
-                  dailyJobsById.get(assignment.psemester_job_id ?? "")
-                    ?.job_name ?? "Daily job",
-                type: "Daily",
-                accent:
-                  "border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-300",
-              })),
-            ...(student.part_time_jobs ?? [])
-              .filter(
-                (assignment) => assignment.job_type === "part_time"
-              )
-              .map((assignment) => ({
-                id: assignment.id,
-                name:
-                  partTimeJobsById.get(assignment.part_time_job_id ?? "")
-                    ?.job_name ?? "Part-time job",
-                type: "Part-time",
-                accent:
-                  "border-cyan-400/[0.12] bg-cyan-500/[0.08] text-cyan-300",
-              })),
-          ];
+          const assignments = getCurrentAssignments(
+            student,
+            dailyJobsById,
+            partTimeJobsById
+          );
 
           return (
             <article
