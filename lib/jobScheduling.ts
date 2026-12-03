@@ -98,6 +98,79 @@ function getUncycledJobIds(
   return recentJobIds;
 }
 
+function findBalancedAssignments<Unit, Recipient>(
+  units: Unit[],
+  recipients: Recipient[],
+  recipientSlots: Recipient[],
+  isEligible: (unit: Unit, recipient: Recipient) => boolean
+) {
+  if (units.length !== recipientSlots.length) return null;
+
+  const slotUnitIndexes: Array<number | null> = Array(
+    recipientSlots.length
+  ).fill(null);
+  const unitIndexes = units.map((_, index) => index);
+  unitIndexes.sort((firstIndex, secondIndex) => {
+    const getEligibleCount = (unitIndex: number) =>
+      recipients.filter((recipient) =>
+        isEligible(units[unitIndex], recipient)
+      ).length;
+
+    return (
+      getEligibleCount(firstIndex) -
+      getEligibleCount(secondIndex)
+    );
+  });
+
+  const assignUnitToSlot = (
+    unitIndex: number,
+    visitedSlots: Set<number>
+  ): boolean => {
+    for (
+      let slotIndex = 0;
+      slotIndex < recipientSlots.length;
+      slotIndex += 1
+    ) {
+      if (
+        visitedSlots.has(slotIndex) ||
+        !isEligible(units[unitIndex], recipientSlots[slotIndex])
+      ) {
+        continue;
+      }
+
+      visitedSlots.add(slotIndex);
+      const assignedUnitIndex = slotUnitIndexes[slotIndex];
+
+      if (
+        assignedUnitIndex === null ||
+        assignUnitToSlot(assignedUnitIndex, visitedSlots)
+      ) {
+        slotUnitIndexes[slotIndex] = unitIndex;
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  for (const unitIndex of unitIndexes) {
+    if (!assignUnitToSlot(unitIndex, new Set<number>())) {
+      return null;
+    }
+  }
+
+  return slotUnitIndexes.flatMap((unitIndex, slotIndex) =>
+    unitIndex === null
+      ? []
+      : [
+          {
+            unit: units[unitIndex],
+            recipient: recipientSlots[slotIndex],
+          },
+        ]
+  );
+}
+
 function getScheduleDateTime(value: string) {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 
@@ -270,17 +343,25 @@ async function runScheduleProjectJobs(
   const assignmentCounts = new Map(
     jobs.map((job) => [job.id, 0])
   );
+  const jobHistoryCounts = new Map(
+    jobs.map((job) => [job.id, 0])
+  );
 
-  if (!enforceCooldown) {
-    existingAssignments.forEach((assignment) => {
-      if (assignment.job_id && jobIds.has(assignment.job_id)) {
+  existingAssignments.forEach((assignment) => {
+    if (assignment.job_id && jobIds.has(assignment.job_id)) {
+      jobHistoryCounts.set(
+        assignment.job_id,
+        (jobHistoryCounts.get(assignment.job_id) ?? 0) + 1
+      );
+
+      if (!enforceCooldown) {
         assignmentCounts.set(
           assignment.job_id,
           (assignmentCounts.get(assignment.job_id) ?? 0) + 1
         );
       }
-    });
-  }
+    }
+  });
 
   const uncycledJobIdsByStudent = new Map(
     studentsToAssign.map((student) => [
@@ -313,48 +394,137 @@ async function runScheduleProjectJobs(
     student: ProjectStudentRow;
     job: ScheduleJobRow;
   }> = [];
-  const studentAssignmentCounts = new Map(
-    studentsToAssign.map((student) => [student.id, 0])
-  );
 
-  if (
-    enforceCooldown &&
-    studentsToAssign.length > 0 &&
-    jobs.length > studentsToAssign.length
-  ) {
-    for (let index = 0; index < jobs.length; index += 1) {
-      const job = jobs[index];
-      const minimumAssignmentCount = Math.min(
-        ...studentAssignmentCounts.values()
-      );
-      const leastAssignedStudents = studentsToAssign.filter(
-        (student) =>
-          studentAssignmentCounts.get(student.id) ===
-          minimumAssignmentCount
-      );
-      const eligibleStudents = leastAssignedStudents.filter(
-        (student) =>
-          !uncycledJobIdsByStudent
-            .get(student.id)
-            ?.has(job.id)
-      );
-      const candidates =
-        eligibleStudents.length > 0
-          ? eligibleStudents
-          : leastAssignedStudents;
-      const selectedStudent = candidates[index % candidates.length];
+  if (enforceCooldown) {
+    let balancedAssignments:
+      | Array<{
+          unit: ProjectStudentRow;
+          recipient: ScheduleJobRow;
+        }>
+      | Array<{
+          unit: ScheduleJobRow;
+          recipient: ProjectStudentRow;
+        }>
+      | null;
 
-      assignmentsToCreate.push({ student: selectedStudent, job });
-      studentAssignmentCounts.set(
-        selectedStudent.id,
-        (studentAssignmentCounts.get(selectedStudent.id) ?? 0) + 1
+    if (studentsToAssign.length >= jobs.length) {
+      const jobsByHistory = [...jobs].sort((first, second) => {
+        const historyDifference =
+          (jobHistoryCounts.get(first.id) ?? 0) -
+          (jobHistoryCounts.get(second.id) ?? 0);
+
+        return (
+          historyDifference ||
+          hashValue(first.id) - hashValue(second.id) ||
+          first.id.localeCompare(second.id)
+        );
+      });
+      const baseAssignmentsPerJob = Math.floor(
+        studentsToAssign.length / jobs.length
       );
-      uncycledJobIdsByStudent
-        .get(selectedStudent.id)
-        ?.add(job.id);
+      const extraAssignments = studentsToAssign.length % jobs.length;
+      const jobSlots = jobsByHistory.flatMap((job, index) =>
+        Array.from(
+          {
+            length:
+              baseAssignmentsPerJob +
+              (index < extraAssignments ? 1 : 0),
+          },
+          () => job
+        )
+      );
+      const findAssignments = (avoidRecentJobs: boolean) =>
+        findBalancedAssignments(
+          studentsToAssign,
+          jobs,
+          jobSlots,
+          (student, job) =>
+            !avoidRecentJobs ||
+            !uncycledJobIdsByStudent
+              .get(student.id)
+              ?.has(job.id)
+        );
+
+      balancedAssignments =
+        findAssignments(true) ?? findAssignments(false);
+      if (!balancedAssignments) {
+        throw new Error("Student jobs could not be distributed evenly.");
+      }
+
+      assignmentsToCreate.push(
+        ...balancedAssignments.map(({ unit, recipient }) => ({
+          student: unit,
+          job: recipient,
+        }))
+      );
+    } else {
+      const studentHistoryCounts = new Map(
+        studentsToAssign.map((student) => [student.id, 0])
+      );
+      existingAssignments.forEach((assignment) => {
+        if (studentHistoryCounts.has(assignment.student_id)) {
+          studentHistoryCounts.set(
+            assignment.student_id,
+            (studentHistoryCounts.get(assignment.student_id) ?? 0) + 1
+          );
+        }
+      });
+      const studentsByHistory = [...studentsToAssign].sort(
+        (first, second) => {
+          const historyDifference =
+            (studentHistoryCounts.get(first.id) ?? 0) -
+            (studentHistoryCounts.get(second.id) ?? 0);
+
+          return (
+            historyDifference ||
+            hashValue(first.id) - hashValue(second.id) ||
+            first.id.localeCompare(second.id)
+          );
+        }
+      );
+      const baseAssignmentsPerStudent = Math.floor(
+        jobs.length / studentsToAssign.length
+      );
+      const extraAssignments = jobs.length % studentsToAssign.length;
+      const studentSlots = studentsByHistory.flatMap(
+        (student, index) =>
+          Array.from(
+            {
+              length:
+                baseAssignmentsPerStudent +
+                (index < extraAssignments ? 1 : 0),
+            },
+            () => student
+          )
+      );
+      const findAssignments = (avoidRecentJobs: boolean) =>
+        findBalancedAssignments(
+          jobs,
+          studentsToAssign,
+          studentSlots,
+          (job, student) =>
+            !avoidRecentJobs ||
+            !uncycledJobIdsByStudent
+              .get(student.id)
+              ?.has(job.id)
+        );
+
+      balancedAssignments =
+        findAssignments(true) ?? findAssignments(false);
+      if (!balancedAssignments) {
+        throw new Error("Student jobs could not be distributed evenly.");
+      }
+
+      assignmentsToCreate.push(
+        ...balancedAssignments.map(({ unit, recipient }) => ({
+          student: recipient,
+          job: unit,
+        }))
+      );
     }
 
-    assignmentsToCreate.forEach(({ job }) => {
+    assignmentsToCreate.forEach(({ student, job }) => {
+      uncycledJobIdsByStudent.get(student.id)?.add(job.id);
       assignmentCounts.set(
         job.id,
         (assignmentCounts.get(job.id) ?? 0) + 1
@@ -374,20 +544,19 @@ async function runScheduleProjectJobs(
         eligibleJobs = jobs;
       }
 
-      const offset = hashValue(student.id) % jobs.length;
-      let selectedJob = eligibleJobs[0];
-
-      for (let jobIndex = 1; jobIndex < jobs.length; jobIndex += 1) {
-        const candidate = jobs[(offset + jobIndex) % jobs.length];
-        if (!eligibleJobs.includes(candidate)) continue;
-
-        if (
-          (assignmentCounts.get(candidate.id) ?? 0) <
-          (assignmentCounts.get(selectedJob.id) ?? 0)
-        ) {
-          selectedJob = candidate;
-        }
-      }
+      const minimumJobAssignmentCount = Math.min(
+        ...eligibleJobs.map(
+          (job) => assignmentCounts.get(job.id) ?? 0
+        )
+      );
+      const leastAssignedJobs = eligibleJobs.filter(
+        (job) =>
+          (assignmentCounts.get(job.id) ?? 0) ===
+          minimumJobAssignmentCount
+      );
+      const offset =
+        hashValue(student.id) % leastAssignedJobs.length;
+      const selectedJob = leastAssignedJobs[offset];
 
       assignmentsToCreate.push({ student, job: selectedJob });
       usedJobIds?.add(selectedJob.id);
