@@ -32,6 +32,7 @@ type ProjectStudentRow = {
 type ExistingAssignmentRow = {
   student_id: string;
   job_id: string | null;
+  created_at: string;
 };
 
 const inFlightSchedules = new Map<
@@ -47,6 +48,54 @@ function hashValue(value: string) {
   }
 
   return hash;
+}
+
+function getUncycledJobIds(
+  studentId: string,
+  assignments: ExistingAssignmentRow[],
+  jobIds: Set<string>
+) {
+  const studentAssignments = assignments
+    .filter(
+      (assignment) =>
+        assignment.student_id === studentId &&
+        assignment.job_id !== null &&
+        jobIds.has(assignment.job_id)
+    )
+    .sort(
+      (first, second) =>
+        new Date(second.created_at).getTime() -
+        new Date(first.created_at).getTime()
+    );
+  const assignmentsBySchedule = new Map<string, Set<string>>();
+
+  for (const assignment of studentAssignments) {
+    if (!assignment.job_id) continue;
+
+    const scheduleJobIds =
+      assignmentsBySchedule.get(assignment.created_at) ??
+      new Set<string>();
+    scheduleJobIds.add(assignment.job_id);
+    assignmentsBySchedule.set(
+      assignment.created_at,
+      scheduleJobIds
+    );
+  }
+
+  const recentJobIds = new Set<string>();
+  const seenJobIds = new Set<string>();
+
+  for (const scheduleJobIds of assignmentsBySchedule.values()) {
+    scheduleJobIds.forEach((jobId) => seenJobIds.add(jobId));
+
+    if (seenJobIds.size === jobIds.size) {
+      return recentJobIds;
+    }
+
+    scheduleJobIds.forEach((jobId) => recentJobIds.add(jobId));
+  }
+
+  return recentJobIds;
 }
 
 function getScheduleDateTime(value: string) {
@@ -180,7 +229,7 @@ async function runScheduleProjectJobs(
   if (jobType === "daily") {
     const { data, error } = await supabase
       .from("student_semester_jobs")
-      .select("student_id, psemester_job_id")
+      .select("student_id, psemester_job_id, created_at")
       .eq("job_type", "daily")
       .in("student_id", studentIds);
 
@@ -189,11 +238,12 @@ async function runScheduleProjectJobs(
     existingAssignments = (data ?? []).map((assignment) => ({
       student_id: assignment.student_id,
       job_id: assignment.psemester_job_id,
+      created_at: assignment.created_at,
     }));
   } else {
     const { data, error } = await supabase
       .from("students_part_time_jobs")
-      .select("student_id, part_time_job_id")
+      .select("student_id, part_time_job_id, created_at")
       .eq("job_type", "part_time")
       .in("student_id", studentIds);
 
@@ -202,6 +252,7 @@ async function runScheduleProjectJobs(
     existingAssignments = (data ?? []).map((assignment) => ({
       student_id: assignment.student_id,
       job_id: assignment.part_time_job_id,
+      created_at: assignment.created_at,
     }));
   }
 
@@ -231,6 +282,17 @@ async function runScheduleProjectJobs(
     });
   }
 
+  const uncycledJobIdsByStudent = new Map(
+    studentsToAssign.map((student) => [
+      student.id,
+      getUncycledJobIds(
+        student.id,
+        existingAssignments,
+        jobIds
+      ),
+    ])
+  );
+
   const pendingDailyAssignments: Omit<
     StudentSemesterJob,
     "id" | "created_at"
@@ -247,18 +309,78 @@ async function runScheduleProjectJobs(
         : studentsToAssign.length
       : 0;
 
-  for (let index = 0; index < assignmentSlots; index += 1) {
-    const student = studentsToAssign[index % studentsToAssign.length];
-    let selectedJob = jobs[0];
+  const assignmentsToCreate: Array<{
+    student: ProjectStudentRow;
+    job: ScheduleJobRow;
+  }> = [];
+  const studentAssignmentCounts = new Map(
+    studentsToAssign.map((student) => [student.id, 0])
+  );
 
-    if (enforceCooldown && jobs.length > studentsToAssign.length) {
-      selectedJob = jobs[index];
-    } else {
+  if (
+    enforceCooldown &&
+    studentsToAssign.length > 0 &&
+    jobs.length > studentsToAssign.length
+  ) {
+    for (let index = 0; index < jobs.length; index += 1) {
+      const job = jobs[index];
+      const minimumAssignmentCount = Math.min(
+        ...studentAssignmentCounts.values()
+      );
+      const leastAssignedStudents = studentsToAssign.filter(
+        (student) =>
+          studentAssignmentCounts.get(student.id) ===
+          minimumAssignmentCount
+      );
+      const eligibleStudents = leastAssignedStudents.filter(
+        (student) =>
+          !uncycledJobIdsByStudent
+            .get(student.id)
+            ?.has(job.id)
+      );
+      const candidates =
+        eligibleStudents.length > 0
+          ? eligibleStudents
+          : leastAssignedStudents;
+      const selectedStudent = candidates[index % candidates.length];
+
+      assignmentsToCreate.push({ student: selectedStudent, job });
+      studentAssignmentCounts.set(
+        selectedStudent.id,
+        (studentAssignmentCounts.get(selectedStudent.id) ?? 0) + 1
+      );
+      uncycledJobIdsByStudent
+        .get(selectedStudent.id)
+        ?.add(job.id);
+    }
+
+    assignmentsToCreate.forEach(({ job }) => {
+      assignmentCounts.set(
+        job.id,
+        (assignmentCounts.get(job.id) ?? 0) + 1
+      );
+    });
+  } else {
+    for (let index = 0; index < assignmentSlots; index += 1) {
+      const student = studentsToAssign[index];
+      const usedJobIds =
+        uncycledJobIdsByStudent.get(student.id);
+      let eligibleJobs = jobs.filter(
+        (job) => !usedJobIds?.has(job.id)
+      );
+
+      if (eligibleJobs.length === 0) {
+        usedJobIds?.clear();
+        eligibleJobs = jobs;
+      }
+
       const offset = hashValue(student.id) % jobs.length;
-      selectedJob = jobs[offset];
+      let selectedJob = eligibleJobs[0];
 
       for (let jobIndex = 1; jobIndex < jobs.length; jobIndex += 1) {
         const candidate = jobs[(offset + jobIndex) % jobs.length];
+        if (!eligibleJobs.includes(candidate)) continue;
+
         if (
           (assignmentCounts.get(candidate.id) ?? 0) <
           (assignmentCounts.get(selectedJob.id) ?? 0)
@@ -266,33 +388,37 @@ async function runScheduleProjectJobs(
           selectedJob = candidate;
         }
       }
-    }
 
+      assignmentsToCreate.push({ student, job: selectedJob });
+      usedJobIds?.add(selectedJob.id);
+      assignmentCounts.set(
+        selectedJob.id,
+        (assignmentCounts.get(selectedJob.id) ?? 0) + 1
+      );
+    }
+  }
+
+  assignmentsToCreate.forEach(({ student, job }) => {
     if (jobType === "daily") {
       pendingDailyAssignments.push({
         student_id: student.id,
-        psemester_job_id: selectedJob.id,
-        level: selectedJob.level,
-        semester: selectedJob.semester,
+        psemester_job_id: job.id,
+        level: job.level,
+        semester: job.semester,
         academic_year: project.academic_year,
         job_type: "daily",
       });
     } else {
       pendingPartTimeAssignments.push({
         student_id: student.id,
-        part_time_job_id: selectedJob.id,
-        level: selectedJob.level,
-        semester: selectedJob.semester,
+        part_time_job_id: job.id,
+        level: job.level,
+        semester: job.semester,
         academic_year: project.academic_year,
         job_type: "part_time",
       });
     }
-
-    assignmentCounts.set(
-      selectedJob.id,
-      (assignmentCounts.get(selectedJob.id) ?? 0) + 1
-    );
-  }
+  });
 
   const assignedCount =
     pendingDailyAssignments.length +
