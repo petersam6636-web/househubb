@@ -191,30 +191,25 @@ export default function ProjectCharts({ project }: Props) {
     const partTime = partTimeJobs.filter(
       (job) => getChartJobLevel(job.level) === level
     ).length;
-    const total = daily + partTime;
 
-    return {
-      daily: total > 0 ? (daily / total) * 100 : 0,
-      partTime: total > 0 ? (partTime / total) * 100 : 0,
-    };
+    return daily + partTime;
   });
+  const totalJobsByLevel = jobsByLevelCounts.reduce(
+    (total, count) => total + count,
+    0
+  );
 
   const jobsByLevelData = {
     labels: jobLevels,
     datasets: [
       {
-        label: "Daily jobs",
-        data: jobsByLevelCounts.map((counts) => counts.daily),
-        backgroundColor: "#3B82F6",
+        label: "Share of jobs",
+        data: jobsByLevelCounts.map((count) =>
+          totalJobsByLevel > 0 ? (count / totalJobsByLevel) * 100 : 0
+        ),
+        backgroundColor: ["#3B82F6", "#06B6D4", "#6366F1"],
         borderRadius: 8,
-        barThickness: 20,
-      },
-      {
-        label: "Part-time jobs",
-        data: jobsByLevelCounts.map((counts) => counts.partTime),
-        backgroundColor: "#06B6D4",
-        borderRadius: 8,
-        barThickness: 20,
+        maxBarThickness: 48,
       },
     ],
   };
@@ -377,7 +372,7 @@ export default function ProjectCharts({ project }: Props) {
 
       <ChartCard
         title="Jobs by level"
-        description="Daily and part-time job distribution"
+        description="Share of jobs across student levels"
         className="lg:col-span-6"
       >
         {hasJobLevelData ? (
@@ -385,20 +380,15 @@ export default function ProjectCharts({ project }: Props) {
             data={jobsByLevelData}
             options={{
               ...axisOptions,
-              scales: {
-                ...axisOptions.scales,
-                x: {
-                  ...axisOptions.scales.x,
-                  stacked: true,
+              plugins: {
+                ...axisOptions.plugins,
+                tooltip: {
+                  ...axisOptions.plugins.tooltip,
+                  callbacks: {
+                    label: (context) =>
+                      `${context.formattedValue}% (${jobsByLevelCounts[context.dataIndex]} jobs)`,
+                  },
                 },
-                y: {
-                  ...axisOptions.scales.y,
-                  stacked: true,
-                },
-              },
-              interaction: {
-                mode: "index",
-                intersect: false,
               },
             }}
           />
