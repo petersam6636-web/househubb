@@ -301,6 +301,11 @@ export default function JobsDashboard({
           jobType={createType}
           projectId={project.id}
           scheduledDays={scheduledDays}
+          scheduledNextRunAt={
+            createType === "daily"
+              ? project.daily_next_ran_at
+              : project.part_time_next_run_at
+          }
           onClose={() => setCreateType(null)}
           onCreated={handleJobCreated}
         />

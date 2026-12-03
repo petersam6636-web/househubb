@@ -3,7 +3,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, ArrowLeft, ArrowRight, X } from "lucide-react";
 
-import { getErrorMessage } from "@/lib/projectService";
+import {
+  fetchProjectSchedulingFieldsForUser,
+  getErrorMessage,
+} from "@/lib/projectService";
+import { isScheduleDateDue } from "@/lib/jobScheduling";
 import { supabase } from "@/lib/supabase-client";
 import useApp from "@/lib/useApp";
 import type { DailyJob, PartTimeJob } from "@/types";
@@ -14,6 +18,7 @@ type JobCreateModalProps = {
   jobType: JobType;
   projectId: string;
   scheduledDays: string[];
+  scheduledNextRunAt?: string | null;
   onClose: () => void;
   onCreated: (job: DailyJob | PartTimeJob) => void;
 };
@@ -38,6 +43,30 @@ function createInitialValues(): JobFormValues {
   };
 }
 
+function formatScheduleDate(value: string) {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  let date: Date;
+
+  if (dateOnly) {
+    const [, year, month, day] = dateOnly;
+    date = new Date(Number(year), Number(month) - 1, Number(day));
+
+    if (
+      date.getFullYear() !== Number(year) ||
+      date.getMonth() !== Number(month) - 1 ||
+      date.getDate() !== Number(day)
+    ) {
+      return null;
+    }
+  } else {
+    date = new Date(value);
+  }
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
 const inputClass =
   "h-11 w-full rounded-xl border border-white/[0.08] bg-[#080D18] px-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-blue-500/50";
 
@@ -45,6 +74,7 @@ export default function JobCreateModal({
   jobType,
   projectId,
   scheduledDays,
+  scheduledNextRunAt,
   onClose,
   onCreated,
 }: JobCreateModalProps) {
@@ -53,9 +83,16 @@ export default function JobCreateModal({
   const [form, setForm] = useState<JobFormValues>(createInitialValues);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blockedUntil, setBlockedUntil] = useState<string | null>(null);
 
   const isDaily = jobType === "daily";
   const jobLabel = isDaily ? "daily job" : "part-time job";
+  const nextRunAt = blockedUntil ?? scheduledNextRunAt ?? null;
+  const isScheduleLocked =
+    Boolean(nextRunAt) && !isScheduleDateDue(nextRunAt);
+  const formattedNextRunDate = nextRunAt
+    ? formatScheduleDate(nextRunAt)
+    : null;
   const canContinue =
     form.job_name.trim().length > 0 && form.level.trim().length > 0;
   const canSubmit = form.semester.trim().length > 0;
@@ -81,6 +118,7 @@ export default function JobCreateModal({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    if (isScheduleLocked) return;
 
     if (step === 0) {
       if (!canContinue) return;
@@ -98,6 +136,28 @@ export default function JobCreateModal({
     setIsSubmitting(true);
 
     try {
+      const currentSchedule =
+        await fetchProjectSchedulingFieldsForUser(
+          authenticatedId,
+          projectId
+        );
+
+      if (!currentSchedule) {
+        throw new Error("This project could not be found.");
+      }
+
+      const latestNextRunAt = isDaily
+        ? currentSchedule.daily_next_ran_at
+        : currentSchedule.part_time_next_run_at;
+
+      if (
+        latestNextRunAt &&
+        !isScheduleDateDue(latestNextRunAt)
+      ) {
+        setBlockedUntil(latestNextRunAt);
+        return;
+      }
+
       const table = isDaily ? "daily_jobs" : "part_time_jobs";
       const { data: existingJobs, error: existingJobsError } =
         await supabase
@@ -207,11 +267,15 @@ export default function JobCreateModal({
               id="create-job-title"
               className="text-lg font-bold text-white"
             >
-              Create {jobLabel}
+              {isScheduleLocked
+                ? `${jobLabel} already scheduled`
+                : `Create ${jobLabel}`}
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Step {step + 1} of 2
-            </p>
+            {!isScheduleLocked && (
+              <p className="mt-1 text-xs text-slate-400">
+                Step {step + 1} of 2
+              </p>
+            )}
           </div>
 
           <button
@@ -225,12 +289,41 @@ export default function JobCreateModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div
-            key={step}
-            className="space-y-4 p-5"
-            style={{ animation: "jobModalIn 200ms ease-out both" }}
-          >
+        {isScheduleLocked ? (
+          <div className="space-y-4 p-5">
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-400/15 bg-amber-500/[0.05] p-4">
+              <AlertCircle
+                size={18}
+                className="mt-0.5 shrink-0 text-amber-300"
+              />
+              <div>
+                <p className="text-sm font-semibold text-slate-100">
+                  {jobLabel} scheduling is already active
+                </p>
+                <p className="mt-1 text-xs leading-5 text-slate-400">
+                  You can add another {jobLabel} after the next
+                  schedule date
+                  {formattedNextRunDate
+                    ? ` (${formattedNextRunDate})`
+                    : " is corrected"}.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full rounded-xl border border-white/[0.08] bg-[#080D18] px-4 py-3 text-sm font-semibold text-slate-300 transition hover:text-white"
+            >
+              Close
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div
+              key={step}
+              className="space-y-4 p-5"
+              style={{ animation: "jobModalIn 200ms ease-out both" }}
+            >
             {step === 0 ? (
               <>
                 <div>
@@ -403,8 +496,9 @@ export default function JobCreateModal({
                 </button>
               )}
             </div>
-          </div>
-        </form>
+            </div>
+          </form>
+        )}
       </section>
     </div>
   );
