@@ -297,9 +297,9 @@ export default function Header() {
                     aria-haspopup="dialog"
                     aria-expanded={quickAction === item.name}
                     onClick={() => void openProjectPicker(item.name)}
-                    className="group flex size-9 items-center justify-center rounded-xl text-slate-400 transition-colors duration-200 hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:hidden"
+                    className="group flex size-8 items-center justify-center rounded-lg text-slate-400 transition-colors duration-200 hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:hidden"
                   >
-                    <Icon size={18} />
+                    <Icon size={16} />
                   </button>
                 );
               })}
@@ -346,9 +346,9 @@ export default function Header() {
                 href="/home/settings"
                 aria-label="Settings"
                 title="Settings"
-                className="flex size-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:hidden"
+                className="flex size-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white sm:hidden"
               >
-                <Settings size={18} />
+                <Settings size={16} />
               </Link>
             </nav>
           ) : showGetStarted ? (

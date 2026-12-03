@@ -821,7 +821,7 @@ export default function SharedStudentResults() {
                     setActiveTab(tab.id);
                     setIsMoreOpen(false);
                   }}
-                  className={`group flex min-w-0 flex-col items-center gap-1.5 rounded-xl py-2.5 text-center transition ${
+                  className={`group flex min-w-0 flex-col items-center gap-1 rounded-xl py-2 text-center transition sm:gap-1.5 sm:py-2.5 ${
                     index === 2
                       ? "hidden md:flex"
                       : index > 2
@@ -834,13 +834,13 @@ export default function SharedStudentResults() {
                   }`}
                 >
                   <span
-                    className={`flex size-10 items-center justify-center rounded-xl border transition ${
+                    className={`flex size-9 items-center justify-center rounded-lg border transition sm:size-10 sm:rounded-xl ${
                       activeTab === tab.id
                         ? "border-blue-300/25 bg-blue-500/15 text-blue-200"
                         : "border-white/[0.06] bg-white/[0.025] text-slate-400 group-hover:bg-white/[0.06]"
                     }`}
                   >
-                    <Icon size={18} />
+                    <Icon className="size-4 sm:size-[18px]" />
                   </span>
                   <span className="text-[9px] font-medium sm:text-[10px]">
                     {tab.label}
@@ -857,16 +857,16 @@ export default function SharedStudentResults() {
                 aria-expanded={isMoreOpen}
                 aria-haspopup="menu"
                 onClick={() => setIsMoreOpen((open) => !open)}
-                className={`group flex w-full flex-col items-center gap-1.5 rounded-xl py-2.5 text-center ${
+                className={`group flex w-full flex-col items-center gap-1 rounded-xl py-2 text-center sm:gap-1.5 sm:py-2.5 ${
                   isMoreOpen || tabItems.slice(2).some((tab) => activeTab === tab.id)
                     ? "text-blue-200"
                     : "text-slate-400"
                 }`}
               >
-                <span className="flex size-10 items-center justify-center rounded-xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-300">
-                  <MoreHorizontal size={19} />
+                <span className="flex size-9 items-center justify-center rounded-lg border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-300 sm:size-10 sm:rounded-xl">
+                  <MoreHorizontal className="size-4 sm:size-[19px]" />
                 </span>
-                <span className="inline-flex items-center gap-0.5 text-[9px] font-medium">
+                <span className="inline-flex items-center gap-0.5 text-[8px] font-medium sm:text-[9px]">
                   More
                   <ChevronDown
                     size={11}

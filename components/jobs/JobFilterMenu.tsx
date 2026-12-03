@@ -60,16 +60,16 @@ export default function JobFilterMenu<T extends string>({
         aria-expanded={isOpen}
         aria-haspopup="menu"
         onClick={() => setIsOpen((open) => !open)}
-        className={`group flex w-full min-w-0 flex-col items-center gap-2 rounded-2xl py-3 text-center text-slate-400 outline-none transition-colors focus-visible:ring-0 ${
+        className={`group flex w-full min-w-0 flex-col items-center gap-1.5 rounded-2xl py-2 text-center text-slate-400 outline-none transition-colors focus-visible:ring-0 sm:gap-2 sm:py-3 ${
           isOpen ? "text-blue-300" : ""
         }`}
       >
         <span
-          className="flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14]"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14] sm:h-12 sm:w-12 sm:rounded-2xl"
         >
-          <MoreHorizontal size={20} />
+          <MoreHorizontal className="size-[18px] sm:size-5" />
         </span>
-        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 group-hover:text-blue-300">
+        <span className="inline-flex items-center gap-1 text-[9px] font-medium text-slate-400 group-hover:text-blue-300 sm:text-[10px]">
           Filter
           <ChevronDown
             className={`size-3 transition-transform duration-200 ${

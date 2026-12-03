@@ -87,7 +87,7 @@ export default function JobNavigations({
   onCreate,
 }: JobNavigationsProps) {
   return (
-    <div className="mx-auto mt-6 flex w-full max-w-xl items-stretch gap-2">
+    <div className="mx-auto mt-6 flex w-full max-w-xl items-stretch gap-1 sm:gap-2">
       <nav
         aria-label="Jobs dashboard navigation"
         className="grid min-w-0 flex-1 grid-cols-3 gap-1 sm:gap-2"
@@ -104,16 +104,16 @@ export default function JobNavigations({
                   ? onSchedule()
                   : onCreate(item.id)
               }
-              className="group flex min-w-0 flex-col items-center gap-2 rounded-2xl py-3 text-center text-slate-400 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-400/50"
+              className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl py-2 text-center text-slate-400 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-400/50 sm:gap-2 sm:py-3"
             >
               <span
-                className={`relative flex h-12 w-12 items-center justify-center rounded-2xl border transition-colors ${accentClasses[item.accent]}`}
+                className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition-colors sm:h-12 sm:w-12 sm:rounded-2xl ${accentClasses[item.accent]}`}
               >
-                <Icon size={20} />
+                <Icon className="size-[18px] sm:size-5" />
               </span>
 
               <span
-                className={`text-[10px] font-medium ${item.inactiveLabelClass}`}
+                className={`text-[9px] font-medium sm:text-[10px] ${item.inactiveLabelClass}`}
               >
                 {item.label}
               </span>
@@ -122,7 +122,7 @@ export default function JobNavigations({
         })}
 
       </nav>
-      <div className="w-16 shrink-0 sm:w-20">
+      <div className="w-14 shrink-0 sm:w-20">
         <JobFilterMenu
           activeFilter={activeFilter}
           options={filterOptions}

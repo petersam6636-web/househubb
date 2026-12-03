@@ -91,7 +91,7 @@ export default function StudentNavigation({
   }, []);
 
   const linkClass = (href: string) =>
-    `group flex min-w-0 flex-col items-center gap-2 rounded-2xl py-3
+    `group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl py-2 sm:gap-2 sm:py-3
      text-center outline-none transition-colors focus-visible:ring-2
      focus-visible:ring-blue-500 ${
        isActive(href) ? "text-blue-300" : "text-slate-400"
@@ -107,16 +107,16 @@ export default function StudentNavigation({
       aria-label="Student navigation"
       className="relative z-30 w-full"
     >
-      <div className="mx-auto grid w-full max-w-xl grid-cols-3 gap-3 sm:grid-cols-5">
+      <div className="mx-auto grid w-full max-w-xl grid-cols-3 gap-1.5 sm:grid-cols-5 sm:gap-3">
         {/* Transactions */}
         <Link
           href={navigationItems[0].href}
           className={linkClass(navigationItems[0].href)}
         >
           <div
-            className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-400/[0.12] bg-indigo-500/[0.08] text-indigo-300 transition-colors group-hover:bg-indigo-500/[0.14] ${activeIconClass(navigationItems[0].href)}`}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-400/[0.12] bg-indigo-500/[0.08] text-indigo-300 transition-colors group-hover:bg-indigo-500/[0.14] sm:h-12 sm:w-12 sm:rounded-2xl ${activeIconClass(navigationItems[0].href)}`}
           >
-            <Receipt size={20} />
+            <Receipt className="size-[18px] sm:size-5" />
           </div>
           <span
             className={`text-[10px] font-medium ${
@@ -135,9 +135,9 @@ export default function StudentNavigation({
           className={linkClass(navigationItems[1].href)}
         >
           <div
-            className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-400/[0.12] bg-cyan-500/[0.08] text-cyan-300 transition-colors group-hover:bg-cyan-500/[0.14] ${activeIconClass(navigationItems[1].href)}`}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/[0.12] bg-cyan-500/[0.08] text-cyan-300 transition-colors group-hover:bg-cyan-500/[0.14] sm:h-12 sm:w-12 sm:rounded-2xl ${activeIconClass(navigationItems[1].href)}`}
           >
-            <BriefcaseBusiness size={20} />
+            <BriefcaseBusiness className="size-[18px] sm:size-5" />
           </div>
           <span
             className={`text-[10px] font-medium ${
@@ -158,9 +158,9 @@ export default function StudentNavigation({
           )}`}
         >
           <div
-            className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14] ${activeIconClass(navigationItems[2].href)}`}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14] sm:h-12 sm:w-12 sm:rounded-2xl ${activeIconClass(navigationItems[2].href)}`}
           >
-            <Package size={20} />
+            <Package className="size-[18px] sm:size-5" />
           </div>
           <span
             className={`text-[10px] font-medium ${
@@ -181,9 +181,9 @@ export default function StudentNavigation({
           )}`}
         >
           <div
-            className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14] ${activeIconClass(navigationItems[3].href)}`}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14] sm:h-12 sm:w-12 sm:rounded-2xl ${activeIconClass(navigationItems[3].href)}`}
           >
-            <DoorOpen size={20} />
+            <DoorOpen className="size-[18px] sm:size-5" />
           </div>
           <span
             className={`text-[10px] font-medium ${
@@ -204,9 +204,9 @@ export default function StudentNavigation({
           )}`}
         >
           <div
-            className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-400/[0.12] bg-sky-500/[0.08] text-sky-300 transition-colors group-hover:bg-sky-500/[0.14] ${activeIconClass(navigationItems[4].href)}`}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/[0.12] bg-sky-500/[0.08] text-sky-300 transition-colors group-hover:bg-sky-500/[0.14] sm:h-12 sm:w-12 sm:rounded-2xl ${activeIconClass(navigationItems[4].href)}`}
           >
-            <MessageSquareText size={20} />
+            <MessageSquareText className="size-[18px] sm:size-5" />
           </div>
           <span
             className={`text-[10px] font-medium ${
@@ -226,22 +226,22 @@ export default function StudentNavigation({
             aria-expanded={isMoreOpen}
             aria-haspopup="menu"
             onClick={() => setIsMoreOpen((open) => !open)}
-            className={`group flex w-full min-w-0 flex-col items-center gap-2 rounded-2xl py-3 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 ${
+            className={`group flex w-full min-w-0 flex-col items-center gap-1.5 rounded-2xl py-2 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 sm:gap-2 sm:py-3 ${
               moreIsActive || isMoreOpen
                 ? "text-blue-300"
                 : "text-slate-400"
             }`}
           >
             <div
-              className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14] ${
+              className={`flex h-10 w-10 items-center justify-center rounded-xl border border-blue-400/[0.12] bg-blue-500/[0.08] text-blue-400 transition-colors group-hover:bg-blue-500/[0.14] sm:h-12 sm:w-12 sm:rounded-2xl ${
                 moreIsActive || isMoreOpen
                   ? "ring-2 ring-inset ring-blue-400/50"
                   : ""
               }`}
             >
-              <MoreHorizontal size={20} />
+              <MoreHorizontal className="size-[18px] sm:size-5" />
             </div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 group-hover:text-blue-300">
+            <span className="inline-flex items-center gap-1 text-[9px] font-medium text-slate-400 group-hover:text-blue-300 sm:text-[10px]">
               More
               <ChevronDown
                 className={`size-3 transition-transform duration-200 ${
@@ -265,22 +265,22 @@ export default function StudentNavigation({
               href={navigationItems[2].href}
               role="menuitem"
               onClick={() => setIsMoreOpen(false)}
-              className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white sm:hidden"
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white sm:hidden sm:gap-3 sm:px-3 sm:py-3 sm:text-sm"
             >
-              <Package className="size-4 text-blue-400" />
+              <Package className="size-3.5 text-blue-400 sm:size-4" />
               <span className="flex-1">Products</span>
-              <ArrowUpRight className="size-3.5 text-slate-600" />
+              <ArrowUpRight className="size-3 text-slate-600 sm:size-3.5" />
             </Link>
 
             <Link
               href={navigationItems[3].href}
               role="menuitem"
               onClick={() => setIsMoreOpen(false)}
-              className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white sm:hidden"
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white sm:hidden sm:gap-3 sm:px-3 sm:py-3 sm:text-sm"
             >
-              <DoorOpen className="size-4 text-blue-400" />
+              <DoorOpen className="size-3.5 text-blue-400 sm:size-4" />
               <span className="flex-1">Exeat</span>
-              <ArrowUpRight className="size-3.5 text-slate-600" />
+              <ArrowUpRight className="size-3 text-slate-600 sm:size-3.5" />
             </Link>
 
             {/* Chat */}
@@ -288,11 +288,11 @@ export default function StudentNavigation({
               href={navigationItems[4].href}
               role="menuitem"
               onClick={() => setIsMoreOpen(false)}
-              className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white sm:gap-3 sm:px-3 sm:py-3 sm:text-sm"
             >
-              <MessageSquareText className="size-4 text-blue-400" />
+              <MessageSquareText className="size-3.5 text-blue-400 sm:size-4" />
               <span className="flex-1">Chat</span>
-              <ArrowUpRight className="size-3.5 text-slate-600" />
+              <ArrowUpRight className="size-3 text-slate-600 sm:size-3.5" />
             </Link>
           </div>
         </div>
