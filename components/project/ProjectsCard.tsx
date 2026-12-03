@@ -3,9 +3,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { createPortal } from "react-dom";
-import { QRCodeSVG } from "qrcode.react";
 import useApp from "@/lib/useApp";
 import DeleteConfirmationMenu from "@/components/DeleteConfirmationMenu";
 import { supabase } from "@/lib/supabase-client";
@@ -19,10 +16,6 @@ import {
   GraduationCap,
   TrendingDown,
   Layers3,
-  QrCode,
-  Copy,
-  Check,
-  X,
 } from "lucide-react";
 
 import type {
@@ -202,8 +195,7 @@ function ProjectCard({
 }) {
   const router = useRouter();
   const { authenticatedId, setProjects } = useApp();
-  const [shareUrl, setShareUrl] = useState("");
-  const [copyMessage, setCopyMessage] = useState("");
+  const isOwnedProject = project.user_id === authenticatedId;
 
   const balance = getProjectBalance(project);
   const expenses = getProjectExpenses(project);
@@ -255,21 +247,10 @@ function ProjectCard({
     router.replace("/home/project");
   }
 
-  async function copyShareLink() {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopyMessage("Link copied");
-    } catch (error) {
-      console.error("Unable to copy the project student link.", error);
-      setCopyMessage("Unable to copy the link. Copy it from the field above.");
-    }
-  }
-
   return (
-    <>
-      <article
-        className="group relative block min-w-0 overflow-hidden rounded-[28px] border border-white/[0.07] bg-[#0A1220] transition-all duration-500 hover:-translate-y-1.5 hover:border-blue-400/30 hover:shadow-[0_24px_80px_-30px_rgba(37,99,235,0.45)]"
-      >
+    <article
+      className="group relative block min-w-0 overflow-hidden rounded-[28px] border border-white/[0.07] bg-[#0A1220] transition-all duration-500 hover:-translate-y-1.5 hover:border-blue-400/30 hover:shadow-[0_24px_80px_-30px_rgba(37,99,235,0.45)]"
+    >
       {/* Futuristic background effects */}
       <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-blue-500/[0.07] blur-[90px] transition duration-700 group-hover:bg-blue-500/[0.16]" />
 
@@ -294,7 +275,7 @@ function ProjectCard({
               {project.logo_image ? (
                 <img
                   src={project.logo_image}
-                  alt={`${project.school_name} logo`}
+                  alt={`${project.title} logo`}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
               ) : (
@@ -309,15 +290,15 @@ function ProjectCard({
 
             <div className="min-w-0">
               <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-blue-400">
-                Academic project
+                Student identity
               </p>
 
               <h3 className="truncate text-base font-semibold tracking-tight text-white transition-colors group-hover:text-blue-100">
-                {project.title}
+                {project.school_name}
               </h3>
 
-              <p className="mt-1 truncate text-xs text-slate-400">
-                {project.school_name}
+              <p className="mt-1 truncate text-[11px] text-slate-500">
+                House: {project.title}
               </p>
             </div>
           </div>
@@ -348,27 +329,6 @@ function ProjectCard({
               {studentCount.toLocaleString("en-GH")}
             </span>
           </div>
-        </div>
-
-        <div className="relative z-20 mt-4 flex justify-end">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setShareUrl(
-                new URL(
-                  `/home/Find?id=${encodeURIComponent(project.id)}`,
-                  window.location.origin
-                ).toString()
-              );
-              setCopyMessage("");
-            }}
-            className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-blue-400/20 bg-blue-500/[0.08] px-3 text-xs font-semibold text-blue-200 transition hover:border-blue-300/35 hover:bg-blue-500/[0.14]"
-          >
-            <QrCode size={15} />
-            Share students
-          </button>
         </div>
 
         {/* Main financial panel */}
@@ -471,6 +431,7 @@ function ProjectCard({
         {/* Bottom project summary */}
       </div>
 
+      {isOwnedProject && (
         <div className="absolute right-5 top-5 z-20">
           <DeleteConfirmationMenu
             entity="project"
@@ -479,89 +440,8 @@ function ProjectCard({
             onDelete={handleDeleteProject}
           />
         </div>
-      </article>
-      {shareUrl &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={`project-qr-title-${project.id}`}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-            onClick={() => setShareUrl("")}
-          >
-            <section
-              className="relative w-full max-w-sm rounded-3xl border border-blue-400/15 bg-[#0B1424] p-5 text-white shadow-2xl shadow-black/50 sm:p-6"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={() => setShareUrl("")}
-                aria-label="Close student QR code"
-                className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
-              >
-                <X size={17} />
-              </button>
-              <div className="text-center">
-                <div className="mx-auto flex size-11 items-center justify-center rounded-2xl border border-blue-300/15 bg-blue-500/[0.08] text-blue-300">
-                  <QrCode size={20} />
-                </div>
-                <h2
-                  id={`project-qr-title-${project.id}`}
-                  className="mt-3 text-lg font-semibold"
-                >
-                  Student access QR
-                </h2>
-                <p className="mt-1 text-xs leading-5 text-slate-400">
-                  Students can scan this code to find their record in{" "}
-                  {project.title}.
-                </p>
-                <div className="mx-auto mt-4 inline-flex rounded-2xl bg-white p-3">
-                  <QRCodeSVG
-                    value={shareUrl}
-                    size={196}
-                    level="H"
-                    title={`${project.title} student access QR code`}
-                  />
-                </div>
-                <label
-                  htmlFor={`project-share-link-${project.id}`}
-                  className="mt-4 block text-left text-[10px] font-semibold uppercase tracking-wide text-slate-400"
-                >
-                  Student link
-                </label>
-                <input
-                  id={`project-share-link-${project.id}`}
-                  readOnly
-                  value={shareUrl}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="mt-1.5 h-10 w-full rounded-xl border border-white/[0.08] bg-[#080F1B] px-3 text-xs text-slate-200 outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => void copyShareLink()}
-                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500"
-                >
-                  {copyMessage === "Link copied" ? (
-                    <Check size={15} />
-                  ) : (
-                    <Copy size={15} />
-                  )}
-                  Copy student link
-                </button>
-                {copyMessage && (
-                  <p
-                    role={copyMessage === "Link copied" ? "status" : "alert"}
-                    className={`mt-2 text-xs ${copyMessage === "Link copied" ? "text-emerald-300" : "text-rose-300"}`}
-                  >
-                    {copyMessage}
-                  </p>
-                )}
-              </div>
-            </section>
-          </div>,
-          document.body
-        )}
-    </>
+      )}
+    </article>
   );
 }
 
@@ -587,11 +467,11 @@ export default function ProjectsCard() {
           </div>
 
           <h2 className="text-xl font-semibold tracking-tight text-white">
-            Your Projects
+            Projects
           </h2>
 
           <p className="mt-1.5 text-xs text-slate-400">
-            Your academic projects, students and finances.
+            Your houses and projects shared with you.
           </p>
         </div>
 

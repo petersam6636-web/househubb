@@ -87,13 +87,6 @@ export default function ProjectDetailsPage({
         return;
       }
 
-      if (cachedProject) {
-        setLoadedProject(cachedProject);
-        setLoadError(null);
-        setIsLoading(false);
-        return;
-      }
-
       setIsLoading(true);
       setLoadError(null);
 
@@ -103,20 +96,25 @@ export default function ProjectDetailsPage({
           projectId
         );
 
+        if (cancelled) return;
+
         if (!result) {
+          setLoadedProject(null);
+          setProjects((currentProjects) =>
+            currentProjects.filter((item) => item.id !== projectId)
+          );
           throw new Error("This project could not be found.");
         }
 
-        if (cancelled) return;
-
         setLoadedProject(result);
 
-        setProjects((currentProjects) => [
-          ...currentProjects.filter(
-            (item) => item.id !== result.id
-          ),
-          result,
-        ]);
+        setProjects((currentProjects) =>
+          currentProjects.some((item) => item.id === result.id)
+            ? currentProjects.map((item) =>
+                item.id === result.id ? result : item
+              )
+            : [...currentProjects, result]
+        );
       } catch (error) {
         console.error("Unable to load project details.", error);
 
@@ -142,7 +140,6 @@ export default function ProjectDetailsPage({
     };
   }, [
     authenticatedId,
-    cachedProject,
     isValidProjectId,
     projectId,
     reloadKey,
@@ -160,7 +157,7 @@ export default function ProjectDetailsPage({
     );
   }
 
-  if (loadError || !project) {
+  if (!project) {
     return (
       <>
         <Header />
@@ -209,6 +206,26 @@ export default function ProjectDetailsPage({
             />
             All projects
           </Link>
+
+          {loadError && (
+            <div
+              role="alert"
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/15 bg-amber-400/[0.06] px-4 py-3 text-xs text-amber-100"
+            >
+              <span>
+                Showing saved project information. The latest refresh failed:{" "}
+                {loadError}
+              </span>
+              <button
+                type="button"
+                onClick={() => setReloadKey((current) => current + 1)}
+                className="inline-flex min-h-8 shrink-0 items-center gap-2 rounded-lg border border-amber-200/15 px-3 font-semibold transition hover:bg-amber-200/[0.08]"
+              >
+                <RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
+                {isLoading ? "Refreshing..." : "Try again"}
+              </button>
+            </div>
+          )}
 
           <section className="mt-6 overflow-hidden rounded-3xl border border-white/[0.07] bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.28)] sm:p-8">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-300">
