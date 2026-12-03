@@ -135,7 +135,7 @@ export default function LinkPasswordPrompt({
   }
 
   return (
-    <div className="fixed inset-0 z-[1400] flex items-center justify-center overflow-y-auto bg-[#03060c]/85 px-4 py-6 backdrop-blur-md">
+    <div className="fixed inset-0 z-[1400] flex items-center justify-center overflow-y-auto bg-[#0B1220]/85 px-4 py-6 backdrop-blur-md">
       <section
         role="dialog"
         aria-modal="true"

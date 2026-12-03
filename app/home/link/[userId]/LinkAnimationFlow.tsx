@@ -112,7 +112,7 @@ export default function LinkAnimationFlow({
     <>
       <main
         aria-label="Account linking animation"
-        className="flex min-h-[calc(100dvh-72px)] items-center justify-center overflow-hidden bg-[#05070D] px-5 py-12 text-white"
+        className="flex min-h-[calc(100dvh-72px)] items-center justify-center overflow-hidden bg-[#0B1220] px-5 py-12 text-white"
       >
         <style>{`
           @keyframes link-progress {

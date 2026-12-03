@@ -187,9 +187,9 @@ export default function SettingsPage() {
     <>
       <Header />
 
-      <main className="relative min-h-[calc(100dvh-72px)] overflow-hidden bg-[#05070D] px-4 py-8 text-white sm:px-6 sm:py-11">
-        <div className="pointer-events-none absolute -right-36 -top-32 size-[30rem] rounded-full bg-blue-500/[0.07] blur-[140px]" />
-        <div className="pointer-events-none absolute -left-40 top-[34rem] size-[25rem] rounded-full bg-sky-500/[0.04] blur-[130px]" />
+      <main className="relative min-h-[calc(100dvh-72px)] overflow-hidden bg-[#0B1220] px-4 py-8 text-white sm:px-6 sm:py-11">
+        <div className="pointer-events-none absolute -right-36 -top-32 size-[30rem] rounded-full bg-blue-500/[0.08] blur-[140px]" />
+        <div className="pointer-events-none absolute -left-40 top-[34rem] size-[25rem] rounded-full bg-sky-500/[0.05] blur-[130px]" />
 
         <div className="relative mx-auto w-full max-w-6xl">
           <Link
@@ -387,15 +387,15 @@ export default function SettingsPage() {
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="share-results-overlay fixed inset-0 z-[1150] h-dvh w-full overflow-hidden overscroll-none bg-[#05070D] text-white"
+            className="share-results-overlay fixed inset-0 z-[1150] h-dvh w-full overflow-hidden overscroll-none bg-[#0B1220] text-white"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) {
                 closeShareResults();
               }
             }}
           >
-            <div className="pointer-events-none absolute -right-36 -top-32 size-[30rem] rounded-full bg-blue-500/[0.07] blur-[140px]" />
-            <div className="pointer-events-none absolute -left-40 top-[34rem] size-[25rem] rounded-full bg-sky-500/[0.04] blur-[130px]" />
+            <div className="pointer-events-none absolute -right-36 -top-32 size-[30rem] rounded-full bg-blue-500/[0.08] blur-[140px]" />
+            <div className="pointer-events-none absolute -left-40 top-[34rem] size-[25rem] rounded-full bg-sky-500/[0.05] blur-[130px]" />
 
             <section
               role="dialog"
@@ -408,7 +408,7 @@ export default function SettingsPage() {
               }`}
             >
               {selectedShareProject ? (
-                <div className="share-results-scroll relative max-h-full w-full overflow-y-auto rounded-[24px] border border-blue-400/15 bg-[#080f1c] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.4)] sm:p-6">
+                <div className="share-results-scroll relative max-h-full w-full max-w-sm overflow-y-auto rounded-[24px] border border-blue-400/15 bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-4 shadow-[0_20px_80px_rgba(0,0,0,0.4)] sm:p-5">
                   <button
                     type="button"
                     onClick={closeShareResults}
@@ -434,10 +434,10 @@ export default function SettingsPage() {
                       Students can scan this code to open Find and look up
                       their own results.
                     </p>
-                    <div className="mt-5 rounded-[22px] bg-white p-3 shadow-[0_0_35px_rgba(59,130,246,0.12)]">
+                    <div className="mt-4 rounded-[20px] bg-white p-2.5 shadow-[0_0_35px_rgba(59,130,246,0.12)]">
                       <QRCodeSVG
                         value={shareResultsUrl}
-                        size={176}
+                        size={156}
                         level="H"
                         bgColor="#ffffff"
                         fgColor="#07111f"

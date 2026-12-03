@@ -22,7 +22,7 @@ export default function HouseHubLinkQR({
 
   if (!userId || !linkUrl) {
     return (
-      <div className="flex min-h-[260px] items-center justify-center rounded-3xl border border-blue-500/10 bg-[#080f1c] p-6">
+      <div className="flex min-h-[220px] items-center justify-center rounded-3xl border border-blue-500/10 bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-5">
         <p className="text-sm text-slate-400">
           Preparing your personal QR code...
         </p>
@@ -31,8 +31,8 @@ export default function HouseHubLinkQR({
   }
 
   return (
-    <section className="flex w-full items-center justify-center p-2 sm:p-3 md:p-5">
-      <div className="relative w-full min-w-full overflow-hidden rounded-[24px] border border-blue-400/15 bg-[#080f1c] p-4 shadow-[0_20px_80px_rgba(0,0,0,0.35)] sm:p-5">
+    <section className="flex w-full items-center justify-center p-2 sm:p-3">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-[24px] border border-blue-400/15 bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-4 shadow-[0_20px_80px_rgba(0,0,0,0.35)] sm:p-5">
         <div className="pointer-events-none absolute -right-20 -top-20 h-48 w-48 rounded-full bg-blue-500/10 blur-3xl" />
 
         <div className="relative flex flex-col items-center text-center">

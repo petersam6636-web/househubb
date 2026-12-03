@@ -176,7 +176,7 @@ export default function LinkUserPage() {
   return (
     <>
       <Header />
-      <main className="min-h-[calc(100dvh-72px)] bg-[#05070D] px-4 py-7 text-white sm:px-6 sm:py-10">
+      <main className="min-h-[calc(100dvh-72px)] bg-[#0B1220] px-4 py-7 text-white sm:px-6 sm:py-10">
         <div className="mx-auto w-full max-w-4xl">
           <Link
             href="/home/settings"
@@ -214,7 +214,7 @@ export default function LinkUserPage() {
             </p>
           )}
 
-          <section className="mt-7 rounded-[26px] border border-white/[0.07] bg-[#0B1424]/80 p-4 shadow-[0_20px_65px_rgba(0,0,0,0.2)] sm:p-6">
+          <section className="mt-7 rounded-[26px] border border-white/[0.07] bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-4 shadow-[0_20px_65px_rgba(0,0,0,0.2)] sm:p-6">
             <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-sm font-semibold text-white">

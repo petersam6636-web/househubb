@@ -70,7 +70,7 @@ export default function LinkPageContent() {
   return (
     <>
       <Header />
-      <main className="flex min-h-[calc(100dvh-72px)] items-center justify-center overflow-hidden bg-[#05070D] px-3 py-4 text-white sm:px-6">
+      <main className="flex min-h-[calc(100dvh-72px)] items-center justify-center overflow-hidden bg-[#0B1220] px-3 py-4 text-white sm:px-6">
         <div className="mx-auto w-full max-w-md">
           <Link
             href="/home/settings"
@@ -79,7 +79,7 @@ export default function LinkPageContent() {
             <ArrowLeft size={15} />
             Back to settings
           </Link>
-          <div className="flex w-full items-center justify-center rounded-[28px] border border-white/[0.06] bg-[#0B1424]/60 p-2 sm:p-4">
+          <div className="flex w-full items-center justify-center rounded-[28px] border border-white/[0.06] bg-gradient-to-br from-[#101B2D] to-[#0B1220] p-2 sm:p-4">
             {canViewQR && userId ? (
               <HouseHubLinkQR userId={userId} />
             ) : validUserId ? (
