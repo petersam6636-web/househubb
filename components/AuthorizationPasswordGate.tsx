@@ -7,6 +7,7 @@ import PasswordStrengthFeedback from "@/components/PasswordStrengthFeedback";
 import PasswordVisibilityToggle from "@/components/PasswordVisibilityToggle";
 import { getErrorMessage } from "@/lib/errorMessage";
 import { hashAuthorizationPassword } from "@/lib/authorizationPassword";
+import { loadAuthorizationPasswordWithRetry } from "@/lib/authorizationPasswordCheck";
 import {
   isStrongPassword,
   PASSWORD_REQUIREMENTS,
@@ -82,6 +83,19 @@ export default function AuthorizationPasswordGate({
       document.body.style.overflow = previousOverflow;
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (state !== "error") return;
+
+    const retryWhenOnline = () => {
+      setRetry((current) => current + 1);
+    };
+
+    window.addEventListener("online", retryWhenOnline);
+    return () => {
+      window.removeEventListener("online", retryWhenOnline);
+    };
+  }, [state]);
 
   useEffect(() => {
     let mounted = true;
@@ -172,22 +186,18 @@ export default function AuthorizationPasswordGate({
       onReadinessChange(false);
       setFormError(null);
 
-      const { data, error } = await supabase
-        .from("password")
-        .select("id")
-        .eq("user_id", userId)
-        .maybeSingle();
+      const result = await loadAuthorizationPasswordWithRetry(
+        () =>
+          supabase
+            .from("password")
+            .select("id")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        () => cancelled
+      );
 
-      if (cancelled) return;
-
-      if (error) {
-        clearPasswordCheck(userId);
-        setFormError(
-          getErrorMessage(error, "Unable to check your authorization settings.")
-        );
-        setState("error");
-        return;
-      }
+      if (cancelled || result.cancelled) return;
+      const { data } = result;
 
       setState(data ? "ready" : "setup");
       onReadinessChange(Boolean(data));
