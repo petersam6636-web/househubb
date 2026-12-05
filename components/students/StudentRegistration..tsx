@@ -683,7 +683,7 @@ function StudentRegisterForm({ projectId }: { projectId: string }) {
           : "Student registered successfully.",
       });
 
-      await new Promise((resolve) => window.setTimeout(resolve, 900));
+      await new Promise((resolve) => window.setTimeout(resolve, 500));
 
       previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
       previewUrlsRef.current.clear();
