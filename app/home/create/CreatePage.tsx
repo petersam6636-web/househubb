@@ -368,7 +368,7 @@ export default function CreateProject() {
         type: "success",
         message: "Your project was created. Opening its details...",
       });
-      await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
       router.replace(`/home/${project.id}`);
     } catch (error) {
       setToast({
