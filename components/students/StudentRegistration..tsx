@@ -551,7 +551,8 @@ function StudentRegisterForm({ projectId }: { projectId: string }) {
     if (!projectId) {
       setToast({
         type: "error",
-        message: "The project ID is missing from this registration page.",
+        message:
+          "We couldn't open student registration right now. Please return to the student list and try again.",
       });
       return;
     }
@@ -672,14 +673,14 @@ function StudentRegisterForm({ projectId }: { projectId: string }) {
         );
         assignmentWarning = getErrorMessage(
           scheduleError,
-          "Automatic job assignment failed."
+          "Student registration succeeded, but job setup couldn't be completed."
         );
       }
 
       setToast({
         type: assignmentWarning ? "error" : "success",
         message: assignmentWarning
-          ? `Student registered, but automatic job assignment failed: ${assignmentWarning}`
+          ? assignmentWarning
           : "Student registered successfully.",
       });
 
@@ -701,8 +702,6 @@ function StudentRegisterForm({ projectId }: { projectId: string }) {
 
       router.replace(`/home/${projectId}/students?id=${projectId}`);
     } catch (error) {
-      let cleanupErrorMessage: string | null = null;
-
       if (uploadedImages.length > 0) {
         try {
           const bucketNames = [
@@ -721,20 +720,12 @@ function StudentRegisterForm({ projectId }: { projectId: string }) {
                 "Unable to clean up uploaded student images.",
                 cleanupError
               );
-              cleanupErrorMessage = getErrorMessage(
-                cleanupError,
-                "Unable to clean up uploaded student images."
-              );
             }
           }
         } catch (cleanupError) {
           console.error(
             "Unable to clean up uploaded student images.",
             cleanupError
-          );
-          cleanupErrorMessage = getErrorMessage(
-            cleanupError,
-            "Unable to clean up uploaded student images."
           );
         }
       }
@@ -743,14 +734,12 @@ function StudentRegisterForm({ projectId }: { projectId: string }) {
 
       const registrationErrorMessage = getErrorMessage(
         error,
-        "Unable to register this student. Please try again."
+        "We couldn't complete student registration right now. Please try again in a moment."
       );
 
       setToast({
         type: "error",
-        message: cleanupErrorMessage
-          ? `${registrationErrorMessage} Image cleanup also failed: ${cleanupErrorMessage}`
-          : registrationErrorMessage,
+        message: registrationErrorMessage,
       });
     } finally {
       setIsSubmitting(false);
