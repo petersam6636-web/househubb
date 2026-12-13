@@ -67,17 +67,17 @@ function formatDate(value: string) {
 function formatTimeLeft(milliseconds: number) {
   if (milliseconds <= 0) return "Available now";
 
-  const totalMinutes = Math.ceil(milliseconds / 60_000);
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
+  const totalSeconds = Math.ceil(milliseconds / 1_000);
+  const days = Math.floor(totalSeconds / 86_400);
+  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
+  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  const seconds = totalSeconds % 60;
 
   return [
     days > 0 ? `${days}d` : null,
     hours > 0 ? `${hours}h` : null,
-    minutes > 0 || (days === 0 && hours === 0)
-      ? `${minutes}m`
-      : null,
+    minutes > 0 ? `${minutes}m` : null,
+    seconds > 0 ? `${seconds}s` : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -199,10 +199,7 @@ export default function JobSchedulingModal({
     !nextScheduleDateIsDue &&
     nextEligibleTime !== null &&
     Number.isFinite(nextEligibleTime)
-      ? Math.max(
-          new Date(nextEligibleTime).setHours(0, 0, 0, 0) - now,
-          0
-        )
+      ? Math.max(nextEligibleTime - now, 0)
       : 0;
   const canSchedule =
     selectedJobs.length > 0 &&
@@ -511,7 +508,7 @@ export default function JobSchedulingModal({
                           ? "daily_next_ran_at"
                           : "part_time_next_run_at"
                       } timestamp column in Supabase to enable the ${
-                        selectedJobType === "daily" ? "31-day" : "3-day"
+                        "3-second"
                       } cooldown.`
                     : nextEligibleAt
                       ? `${allStudentsAssigned && !canScheduleNewCycle ? "All students are assigned. " : ""}${canScheduleNewCycle ? "Eligible since: " : "Next schedule: "}${formatDate(nextEligibleAt)}`

@@ -197,17 +197,7 @@ export function isScheduleDateDue(
   const scheduledTime = getScheduleDateTime(value);
   if (!Number.isFinite(scheduledTime)) return false;
 
-  const scheduledDate = new Date(scheduledTime);
-  const scheduledDateKey =
-    scheduledDate.getFullYear() * 10_000 +
-    (scheduledDate.getMonth() + 1) * 100 +
-    scheduledDate.getDate();
-  const todayDateKey =
-    today.getFullYear() * 10_000 +
-    (today.getMonth() + 1) * 100 +
-    today.getDate();
-
-  return scheduledDateKey <= todayDateKey;
+  return scheduledTime <= today.getTime();
 }
 
 async function runScheduleProjectJobs(
@@ -608,10 +598,7 @@ async function runScheduleProjectJobs(
     | null = null;
 
   if (enforceCooldown) {
-    const cooldownDays = jobType === "daily" ? 31 : 3;
-    updatedNextEligibleAt = new Date(
-      Date.now() + cooldownDays * 24 * 60 * 60 * 1000
-    ).toISOString();
+    updatedNextEligibleAt = new Date(Date.now() + 3_000).toISOString();
 
     cooldownUpdate =
       jobType === "daily"
